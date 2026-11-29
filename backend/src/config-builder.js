@@ -11,11 +11,15 @@ function tryParseYaml(text) {
 }
 
 function decodeBase64Yaml(text) {
-  const compact = String(text).replace(/\s+/g, '');
-  if (compact.length < 16 || !/^[A-Za-z0-9+/=]+$/.test(compact)) return null;
+  const compact = String(text).replace(/^\uFEFF/, '').replace(/\s+/g, '');
+  if (compact.length < 16) return null;
+  const normalized = compact.replace(/-/g, '+').replace(/_/g, '/');
+  if (!/^[A-Za-z0-9+/]+={0,2}$/.test(normalized)) return null;
+  const padded = normalized + '='.repeat((4 - (normalized.length % 4)) % 4);
   try {
-    const decoded = Buffer.from(compact, 'base64').toString('utf8');
-    if (!/proxies\s*:|proxy-groups\s*:|proxy-providers\s*:/.test(decoded)) return null;
+    const decoded = Buffer.from(padded, 'base64').toString('utf8').replace(/^\uFEFF/, '');
+    const parsed = tryParseYaml(decoded);
+    if (!parsed.ok || !isPlainObject(parsed.value)) return null;
     return decoded;
   } catch {
     return null;
@@ -26,15 +30,10 @@ function parseProfile(content) {
   if (typeof content !== 'string' || !content.trim()) {
     throw badRequest('配置内容为空');
   }
-  let parsed = tryParseYaml(content);
-  let finalContent = content;
-  if (parsed.ok && typeof parsed.value === 'string') {
-    const decoded = decodeBase64Yaml(parsed.value);
-    if (decoded) {
-      finalContent = decoded;
-      parsed = tryParseYaml(decoded);
-    }
-  }
+  let finalContent = content.replace(/^\uFEFF/, '');
+  const decoded = decodeBase64Yaml(finalContent);
+  if (decoded) finalContent = decoded;
+  let parsed = tryParseYaml(finalContent);
   if (!parsed.ok) {
     throw badRequest(`YAML 解析失败：${parsed.error.message.split('\n')[0]}`);
   }

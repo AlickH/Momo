@@ -53,6 +53,13 @@ test('parseProfile decodes base64 subscriptions', () => {
   assert.equal(decodeBase64Yaml(encoded)?.includes('proxies:'), true);
 });
 
+test('parseProfile decodes URL-safe and unpadded base64 subscriptions', () => {
+  const encoded = Buffer.from(SAMPLE, 'utf8').toString('base64').replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  const parsed = parseProfile(`\n${encoded.slice(0, 40)}\n${encoded.slice(40)}\n`);
+  assert.equal(parsed.proxyCount, 1);
+  assert.match(parsed.content, /proxies:/);
+});
+
 test('parseProfile rejects empty and malformed configs', () => {
   assert.throws(() => parseProfile(''), /配置内容为空/);
   assert.throws(() => parseProfile('{'), /YAML 解析失败/);
