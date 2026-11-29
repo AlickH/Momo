@@ -404,7 +404,7 @@ export function ProfilesPage() {
                 className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
                 autoFocus
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">请求会带 mihomo User-Agent，自动识别 Base64 编码的订阅内容。</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">请求会带 clash.meta User-Agent，自动识别 Base64 编码的订阅内容。</p>
             </label>
           ) : (
             <div>

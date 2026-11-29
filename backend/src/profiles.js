@@ -62,7 +62,7 @@ async function fetchSubscription(url) {
   try {
     response = await fetch(parsedUrl, {
       headers: {
-        'User-Agent': 'mihomo/1.19.34',
+        'User-Agent': 'clash.meta',
         Accept: 'text/yaml, application/yaml, text/plain, */*',
       },
       redirect: 'follow',

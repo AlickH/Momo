@@ -96,8 +96,8 @@ Node.js 后端（Express）
 - 飞牛 fnOS `>= 1.1.3100`（统一网关）
 - 商店依赖 `nodejs_v24`（manifest 中已声明，安装时自动处理）
 - 按设备架构选择 FPK：
-  - x86 设备：`dist/momo_1.0.79_x86.fpk`
-  - ARM 设备：`dist/momo_1.0.79_arm.fpk`
+  - x86 设备：`dist/momo_1.0.80_x86.fpk`
+  - ARM 设备：`dist/momo_1.0.80_arm.fpk`
 
 安装步骤：
 
@@ -140,8 +140,8 @@ node scripts/build.mjs --arch=x86
 产物：
 
 ```text
-dist/momo_1.0.79_x86.fpk
-dist/momo_1.0.79_arm.fpk
+dist/momo_1.0.80_x86.fpk
+dist/momo_1.0.80_arm.fpk
 dist/SHA256SUMS
 ```
 
@@ -183,7 +183,7 @@ npm test
 
 ### 订阅
 
-- 订阅链接：后端以 mihomo User-Agent 拉取，识别 Base64 编码和 `subscription-userinfo`。
+- 订阅链接：后端以 `clash.meta` User-Agent 拉取，识别 Base64 编码和 `subscription-userinfo`。
 - 粘贴/导入：支持 Clash / mihomo YAML，保存前会调用 `mihomo -t` 校验。
 - 更新订阅：仅链接订阅可更新；更新后如果该配置正在使用，会热重载内核，失败时自动重启恢复。
 - 删除正在使用的配置：内核切换到最小直连配置。
