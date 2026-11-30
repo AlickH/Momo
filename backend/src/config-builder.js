@@ -86,8 +86,8 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
 
   Object.assign(config, {
     'mixed-port': settings.mixedPort,
-    port: 0,
-    'socks-port': 0,
+    port: settings.httpPort || 0,
+    'socks-port': settings.socksPort || 0,
     'redir-port': 0,
     'tproxy-port': 0,
     'allow-lan': settings.allowLan,

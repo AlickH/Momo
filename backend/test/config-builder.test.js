@@ -217,3 +217,14 @@ test('buildRuntimeConfig applies overrides after settings', () => {
   assert.equal(config.rules[0], 'DOMAIN,extra.com,DIRECT');
   assert.equal(config['log-level'], 'debug');
 });
+
+test('buildRuntimeConfig exposes separate http and socks ports', () => {
+  const config = YAML.parse(buildRuntimeConfig(null, { ...SETTINGS, httpPort: 7891, socksPort: 7892 }, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(config['mixed-port'], 7890);
+  assert.equal(config.port, 7891);
+  assert.equal(config['socks-port'], 7892);
+
+  const defaults = YAML.parse(buildRuntimeConfig(null, SETTINGS, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(defaults.port, 0);
+  assert.equal(defaults['socks-port'], 0);
+});

@@ -15,6 +15,8 @@ export interface CoreSnapshot {
 
 export interface Settings {
   mixedPort: number;
+  httpPort: number;
+  socksPort: number;
   allowLan: boolean;
   mode: Mode;
   logLevel: LogLevel;

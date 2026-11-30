@@ -216,7 +216,8 @@ export function SettingsPage() {
     }
   };
 
-  const clientAddress = useMemo(() => `http://${form.allowLan ? window.location.hostname : '127.0.0.1'}:${form.mixedPort}`, [form.allowLan, form.mixedPort]);
+  const clientHost = form.allowLan ? window.location.hostname : '127.0.0.1';
+  const clientAddress = useMemo(() => `http://${clientHost}:${form.mixedPort}`, [clientHost, form.mixedPort]);
 
   const downloadBackup = async () => {
     setBackupBusy(true);
@@ -303,6 +304,33 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                 />
               </SettingRow>
+              <SettingRow title={t('settings.httpPort')} description={t('settings.httpPortDesc')}>
+                <input
+                  type="number"
+                  min={0}
+                  max={65535}
+                  value={form.httpPort}
+                  onChange={(event) => setForm((prev) => ({ ...prev, httpPort: Number(event.target.value) }))}
+                  className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                />
+              </SettingRow>
+              <SettingRow title={t('settings.socksPort')} description={t('settings.socksPortDesc')}>
+                <input
+                  type="number"
+                  min={0}
+                  max={65535}
+                  value={form.socksPort}
+                  onChange={(event) => setForm((prev) => ({ ...prev, socksPort: Number(event.target.value) }))}
+                  className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                />
+              </SettingRow>
+              {form.httpPort || form.socksPort ? (
+                <p className="mt-2 rounded-lg border border-line/10 bg-surface2/50 px-3 py-2 text-[10px] leading-relaxed text-muted">
+                  {t('settings.clientAddress')}：
+                  {form.httpPort ? <span className="mono ml-1 text-ink/80">HTTP {clientHost}:{form.httpPort}</span> : null}
+                  {form.socksPort ? <span className="mono ml-1 text-ink/80">SOCKS5 {clientHost}:{form.socksPort}</span> : null}
+                </p>
+              ) : null}
               <SettingRow title={t('settings.allowLan')} description={t('settings.allowLanDesc')}>
                 <Switch checked={form.allowLan} onChange={(value) => setForm((prev) => ({ ...prev, allowLan: value }))} label={t('settings.allowLan')} />
               </SettingRow>

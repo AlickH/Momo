@@ -5,6 +5,8 @@ const { readJson, writeJson, isPlainObject } = require('./util');
 
 const DEFAULTS = Object.freeze({
   mixedPort: 7890,
+  httpPort: 0,
+  socksPort: 0,
   allowLan: true,
   mode: 'rule',
   logLevel: 'info',
@@ -108,6 +110,12 @@ function validateSettings(input) {
     } else {
       result.mixedPort = port;
     }
+  }
+  for (const key of ['httpPort', 'socksPort']) {
+    if (input[key] === undefined) continue;
+    const port = Number(input[key]);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) errors.push(`${key === 'httpPort' ? 'HTTP' : 'SOCKS5'} 端口必须是 0 到 65535 的整数`);
+    else result[key] = port;
   }
   if (input.allowLan !== undefined) {
     if (typeof input.allowLan !== 'boolean') errors.push('allowLan 必须是布尔值');
@@ -379,6 +387,10 @@ function validateSettings(input) {
     else if (input.dnsHosts.length > 20000) errors.push('Hosts 内容过长');
     else result.dnsHosts = input.dnsHosts;
   }
+
+  if (result.httpPort && result.httpPort === result.mixedPort) errors.push('HTTP 端口不能与混合端口相同');
+  if (result.socksPort && result.socksPort === result.mixedPort) errors.push('SOCKS5 端口不能与混合端口相同');
+  if (result.httpPort && result.httpPort === result.socksPort) errors.push('HTTP 端口不能与 SOCKS5 端口相同');
 
   if (errors.length) {
     throw new AppError(errors[0], { status: 400, code: 'invalid_settings', details: errors });

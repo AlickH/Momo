@@ -5,6 +5,8 @@ const { validateSettings } = require('../src/settings');
 test('validateSettings applies defaults and rejects invalid values', () => {
   assert.deepEqual(validateSettings({}), {
     mixedPort: 7890,
+    httpPort: 0,
+    socksPort: 0,
     allowLan: true,
     mode: 'rule',
     logLevel: 'info',
@@ -70,6 +72,10 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     portForwards: [],
   });
   assert.equal(validateSettings({ mixedPort: 1080 }).mixedPort, 1080);
+  assert.equal(validateSettings({ httpPort: 7891, socksPort: 7892 }).httpPort, 7891);
+  assert.throws(() => validateSettings({ mixedPort: 7890, httpPort: 7890 }), /HTTP 端口不能与混合端口相同/);
+  assert.throws(() => validateSettings({ httpPort: 7891, socksPort: 7891 }), /HTTP 端口不能与 SOCKS5 端口相同/);
+  assert.throws(() => validateSettings({ socksPort: 99999 }), /SOCKS5 端口/);
   assert.throws(() => validateSettings({ mixedPort: 80 }), /端口/);
   assert.throws(() => validateSettings({ mode: 'turbo' }), /模式/);
   assert.throws(() => validateSettings({ logLevel: 'verbose' }), /日志级别/);
