@@ -2,6 +2,7 @@ const YAML = require('yaml');
 const { AppError, badRequest } = require('./errors');
 const { isPlainObject } = require('./util');
 const { splitList, parseHosts } = require('./settings');
+const { applyOverrides } = require('./overrides');
 
 function tryParseYaml(text) {
   try {
@@ -25,13 +26,6 @@ function decodeBase64Yaml(text) {
   } catch {
     return null;
   }
-}
-
-function parseYamlObject(text) {
-  const parsed = tryParseYaml(text.replace(/^\uFEFF/, ''));
-  if (!parsed.ok) throw badRequest(`YAML 解析失败：${parsed.error.message.split('\n')[0]}`);
-  if (!isPlainObject(parsed.value)) throw badRequest('配置必须是 YAML 对象');
-  return parsed.value;
 }
 
 function parseProfile(content) {
@@ -79,7 +73,7 @@ function parseCustomRules(value) {
     .filter((line) => line && !line.startsWith('#'));
 }
 
-function buildRuntimeConfig(profile, settings, { controllerPort, secret, controllerHost = '127.0.0.1' }) {
+function buildRuntimeConfig(profile, settings, { controllerPort, secret, controllerHost = '127.0.0.1', overrides = null }) {
   const base = profile ? structuredClone(profile) : {};
   const config = { ...base };
 
@@ -166,7 +160,9 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
   if (config.proxies === undefined) config.proxies = [];
   if (config['proxy-groups'] === undefined) config['proxy-groups'] = [];
 
-  return YAML.stringify(config, {
+  const withOverrides = applyOverrides(config, overrides);
+
+  return YAML.stringify(withOverrides, {
     lineWidth: 0,
     aliasDuplicateObjects: false,
     sortMapEntries: false,
@@ -175,7 +171,6 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
 
 module.exports = {
   parseProfile,
-  parseYamlObject,
   buildRuntimeConfig,
   decodeBase64Yaml,
 };

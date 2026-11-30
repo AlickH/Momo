@@ -12,6 +12,7 @@ import { TopologyPage } from './pages/TopologyPage';
 import { EarthPage } from './pages/EarthPage';
 import { RulesPage } from './pages/RulesPage';
 import { ConfigPage } from './pages/ConfigPage';
+import { OverridesPage } from './pages/OverridesPage';
 import { DnsPage } from './pages/DnsPage';
 import { LogsPage } from './pages/LogsPage';
 import { SettingsPage } from './pages/SettingsPage';
@@ -52,6 +53,7 @@ function Gate() {
         <Route path="topology" element={<TopologyPage />} />
         <Route path="earth" element={<EarthPage />} />
         <Route path="rules" element={<RulesPage />} />
+        <Route path="overrides" element={<OverridesPage />} />
         <Route path="config" element={<ConfigPage />} />
         <Route path="dns" element={<DnsPage />} />
         <Route path="logs" element={<LogsPage />} />

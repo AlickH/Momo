@@ -216,16 +216,6 @@ class ProfileManager {
   }
 
 
-  async replaceContentFromEditor(id, parsed) {
-    const item = this.get(id);
-    await writeFileAtomic(this.fileFor(id), parsed.content, 0o600);
-    item.updatedAt = Date.now();
-    item.proxyCount = parsed.proxyCount;
-    item.providerCount = parsed.providerCount;
-    await this.persist();
-    return this.summary(item);
-  }
-
   async exportAll() {
     const items = [];
     for (const item of this.items) {

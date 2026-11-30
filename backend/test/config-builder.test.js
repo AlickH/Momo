@@ -155,3 +155,45 @@ test('buildRuntimeConfig supplies a minimal direct config when no profile exists
   assert.deepEqual(config['proxy-groups'], []);
   assert.deepEqual(config.rules, ['MATCH,DIRECT']);
 });
+
+test('applyOverrides prepends and appends profile entries', () => {
+  const { applyOverrides } = require('../src/overrides');
+  const base = {
+    proxies: [{ name: 'orig' }],
+    'proxy-groups': [{ name: 'G', proxies: ['orig'] }],
+    rules: ['MATCH,DIRECT'],
+  };
+  const result = applyOverrides(base, {
+    prependProxies: [{ name: 'pre' }],
+    appendProxies: [{ name: 'post' }],
+    prependRules: ['DOMAIN,a.com,DIRECT'],
+    appendRules: ['DOMAIN,b.com,REJECT'],
+    prependProxyGroups: [{ name: 'PG' }],
+    overrideObjects: [{ mode: 'global', 'log-level': 'warning' }],
+  });
+  assert.deepEqual(result.proxies.map((item) => item.name), ['pre', 'orig', 'post']);
+  assert.deepEqual(result.rules, ['DOMAIN,a.com,DIRECT', 'MATCH,DIRECT', 'DOMAIN,b.com,REJECT']);
+  assert.deepEqual(result['proxy-groups'].map((item) => item.name), ['PG', 'G']);
+  assert.equal(result.mode, 'global');
+  assert.equal(result['log-level'], 'warning');
+});
+
+test('applyOverrides merges nested objects and replaces scalars', () => {
+  const { applyOverrides } = require('../src/overrides');
+  const base = { dns: { enable: true, listen: '0.0.0.0:1053', nameserver: ['1.1.1.1'] }, mode: 'rule' };
+  const result = applyOverrides(base, { overrideObjects: [{ dns: { listen: '0.0.0.0:5353' }, mode: 'direct' }] });
+  assert.equal(result.dns.listen, '0.0.0.0:5353');
+  assert.equal(result.dns.enable, true);
+  assert.deepEqual(result.dns.nameserver, ['1.1.1.1']);
+  assert.equal(result.mode, 'direct');
+});
+
+test('buildRuntimeConfig applies overrides after settings', () => {
+  const config = YAML.parse(buildRuntimeConfig(
+    YAML.parse(SAMPLE),
+    SETTINGS,
+    { controllerPort: 19090, secret: 'x', overrides: { prependRules: ['DOMAIN,extra.com,DIRECT'], overrideObjects: [{ 'log-level': 'debug' }] } },
+  ));
+  assert.equal(config.rules[0], 'DOMAIN,extra.com,DIRECT');
+  assert.equal(config['log-level'], 'debug');
+});

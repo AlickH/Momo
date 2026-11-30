@@ -18,6 +18,7 @@ const { lookup } = require('./geo');
 const { TransparentManager } = require('./transparent');
 const { ProfileManager, fetchSubscription } = require('./profiles');
 const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('./rule-state');
+const { OverrideStore } = require('./override-store');
 const { SettingsStore } = require('./settings');
 const { buildRuntimeConfig, parseProfile, parseYamlObject } = require('./config-builder');
 const { AppError, badRequest, conflict, notFound } = require('./errors');
@@ -51,6 +52,7 @@ class MomoService {
     this.settings = new SettingsStore(this.dataDir);
     this.profiles = new ProfileManager({ dataDir: this.dataDir, logger });
     this.ruleState = new RuleStateStore({ dataDir: this.dataDir });
+    this.overrides = new OverrideStore({ dataDir: this.dataDir });
     this.stats = new StatsMonitor({ logger });
     this.telegram = new TelegramBot({ service: this, logger });
     this.ddns = new DdnsManager({ logger });
@@ -98,6 +100,7 @@ class MomoService {
     await this.portForward.apply(this.settings.get().portForwards);
     await this.profiles.init();
     await this.ruleState.init();
+    await this.overrides.init();
     await this.copyGeodata();
     await this.fixCoreOwnership();
     await this.detectTunCapability();
@@ -296,14 +299,16 @@ class MomoService {
   async writeRuntimeConfig(content, { controllerPort, secret, controllerHost = '127.0.0.1' }) {
     const activeContent = content === undefined ? await this.profiles.activeContent() : content;
     const parsed = activeContent ? parseProfile(activeContent).config : null;
-    const yaml = buildRuntimeConfig(parsed, this.settings.get(), { controllerPort, secret, controllerHost });
+    const overrides = this.overrides.resolve(this.profiles.activeId);
+    const yaml = buildRuntimeConfig(parsed, this.settings.get(), { controllerPort, secret, controllerHost, overrides });
     await writeFileAtomic(this.configPath, yaml, 0o644);
     return this.configPath;
   }
 
   async buildConfig(content, { controllerPort, secret, controllerHost }) {
     const parsed = content ? parseProfile(content).config : null;
-    return buildRuntimeConfig(parsed, this.settings.get(), { controllerPort, secret, controllerHost });
+    const overrides = this.overrides.resolve(this.profiles.activeId);
+    return buildRuntimeConfig(parsed, this.settings.get(), { controllerPort, secret, controllerHost, overrides });
   }
 
   async currentControllerCredentials() {
@@ -411,7 +416,8 @@ class MomoService {
     const profile = await this.profiles.activeContent();
     const parsed = profile ? parseProfile(profile).config : null;
     const credentials = await this.currentControllerCredentials();
-    const yaml = buildRuntimeConfig(parsed, next, credentials);
+    const overrides = this.overrides.resolve(this.profiles.activeId);
+    const yaml = buildRuntimeConfig(parsed, next, { ...credentials, overrides });
     const temp = path.join(this.coreDir, `dns-check-${process.pid}-${Date.now()}.yaml`);
     try {
       await writeFileAtomic(temp, yaml, 0o644);
@@ -529,6 +535,7 @@ class MomoService {
     }
     await this.profiles.remove(id);
     await this.ruleState.remove(id);
+    await this.overrides.removeProfile(id);
     this.logger.info('profiles', `已删除配置 ${item.name}`);
   }
 
@@ -555,6 +562,7 @@ class MomoService {
       settings: this.settings.get(),
       profiles: await this.profiles.exportAll(),
       ruleState: this.ruleState.snapshot(),
+      overrides: this.overrides.snapshot(),
     };
   }
 
@@ -565,6 +573,7 @@ class MomoService {
     await this.settings.update(payload.settings || {});
     await this.profiles.importAll(payload.profiles);
     if (payload.ruleState) await this.ruleState.replace(payload.ruleState.profiles);
+    if (payload.overrides) await this.overrides.replace(payload.overrides);
     const credentials = await this.currentControllerCredentials();
     await this.writeRuntimeConfig(undefined, credentials);
     if (this.core.running) await this.core.restart();
@@ -603,48 +612,54 @@ class MomoService {
     return { content: maskSecrets(content).text, masked: maskSecrets(content).masked };
   }
 
-  async validateConfigContent(content) {
-    if (typeof content !== 'string' || !content.trim()) throw badRequest('配置内容为空');
-    parseYamlObject(content);
-    const temp = path.join(this.coreDir, `validate-${process.pid}-${Date.now()}.yaml`);
+  async getOverrides() {
+    const profileId = this.profiles.activeId;
+    return {
+      global: this.overrides.getGlobal(),
+      profile: profileId ? this.overrides.getProfile(profileId) : null,
+      profileId,
+    };
+  }
+
+  async validateOverrides(target, patch) {
+    const credentials = await this.currentControllerCredentials();
+    const profile = await this.profiles.activeContent();
+    const parsed = profile ? parseProfile(profile).config : null;
+    const overrides = this.overrides.resolveWith(target, patch);
+    const yaml = buildRuntimeConfig(parsed, this.settings.get(), { ...credentials, overrides });
+    const temp = path.join(this.coreDir, `override-check-${process.pid}-${Date.now()}.yaml`);
     try {
-      await writeFileAtomic(temp, content, 0o644);
-      const result = await this.core.validateConfig(temp);
-      return {
-        ok: result.ok,
-        output: result.output,
-      };
+      await writeFileAtomic(temp, yaml, 0o644);
+      return await this.core.validateConfig(temp);
     } finally {
       await fs.rm(temp, { force: true });
     }
   }
 
-  async saveProfileContent(id, content) {
-    if (typeof content !== 'string' || !content.trim()) throw badRequest('配置内容为空');
-    const parsed = parseProfile(content);
+  async previewOverrides(scope, patch) {
+    this.overrides.validateText(patch);
+    const target = scope === 'global' ? null : this.profiles.activeId;
+    if (scope !== 'global' && !target) throw badRequest('当前没有启用的配置');
+    return this.validateOverrides(target, patch);
+  }
+
+  async updateOverrides(scope, patch) {
+    this.overrides.validateText(patch);
+    const target = scope === 'global' ? null : this.profiles.activeId;
+    if (scope !== 'global' && !target) throw badRequest('当前没有启用的配置');
+    const result = await this.validateOverrides(target, patch);
+    if (!result.ok) {
+      throw new AppError(`覆写校验失败：${lastLine(result.output)}`, { status: 400, code: 'override_invalid' });
+    }
+    const saved = target
+      ? await this.overrides.saveProfile(target, patch)
+      : await this.overrides.saveGlobal(patch);
     const credentials = await this.currentControllerCredentials();
-    const yaml = await this.buildConfig(parsed.content, credentials);
-    const temp = path.join(this.coreDir, `validate-${process.pid}-${Date.now()}.yaml`);
-    try {
-      await writeFileAtomic(temp, yaml, 0o644);
-      const result = await this.core.validateConfig(temp);
-      if (!result.ok) {
-        throw new AppError(`配置校验失败：${result.output.split('\n').filter(Boolean).slice(-3).join(' ')}`, {
-          status: 400,
-          code: 'config_invalid',
-        });
-      }
-    } finally {
-      await fs.rm(temp, { force: true });
-    }
-    const item = this.profiles.get(id);
-    await this.profiles.replaceContentFromEditor(id, parsed);
-    if (this.profiles.activeId === id) {
-      await this.applyConfigYaml(yaml);
-      await this.restoreRuleState();
-    }
-    this.logger.info('profiles', `已保存配置 ${item.name}`);
-    return this.profiles.summary(this.profiles.get(id));
+    const yaml = await this.buildConfig(await this.profiles.activeContent(), credentials);
+    await this.applyConfigYaml(yaml);
+    await this.restoreRuleState();
+    this.logger.info('app', `已更新${target ? '订阅' : '全局'}覆写配置`);
+    return { saved, resolved: this.overrides.resolve(target) };
   }
 
   async getConfigs() {

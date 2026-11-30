@@ -209,6 +209,17 @@ function createApp({ env, service, logger }) {
     res.json({ ok: true });
   }));
 
+  api.get('/overrides', asyncRoute(async (req, res) => {
+    res.json(await service.getOverrides());
+  }));
+  api.post('/overrides/preview', asyncRoute(async (req, res) => {
+    res.json(await service.previewOverrides(req.body?.scope, req.body?.patch || {}));
+  }));
+  api.put('/overrides/:scope', asyncRoute(async (req, res) => {
+    const scope = req.params.scope === 'global' ? 'global' : 'profile';
+    res.json({ ...(await service.updateOverrides(scope, req.body || {})), overrides: await service.getOverrides() });
+  }));
+
   api.get('/dns/settings', asyncRoute(async (req, res) => {
     res.json({ settings: await service.getDnsSettings() });
   }));
@@ -219,13 +230,6 @@ function createApp({ env, service, logger }) {
   api.get('/config/runtime', asyncRoute(async (req, res) => {
     res.json(await service.getRuntimeConfig());
   }));
-  api.post('/config/validate', asyncRoute(async (req, res) => {
-    res.json(await service.validateConfigContent(req.body?.content));
-  }));
-  api.put('/profiles/:id/content', asyncRoute(async (req, res) => {
-    res.json({ profile: await service.saveProfileContent(req.params.id, req.body?.content) });
-  }));
-
   api.get('/backup', asyncRoute(async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="momo-backup.json"');
     res.json(await service.exportBackup());
