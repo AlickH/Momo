@@ -5,6 +5,7 @@ import { useApp } from '../context/AppContext';
 import { api } from '../lib/api';
 import { Badge, Button, Card, Skeleton, Switch } from '../components/ui';
 import { cn } from '../lib/cn';
+import { useI18n } from '../context/I18nContext';
 
 interface DnsSettings {
   dnsOverride: boolean;
@@ -20,10 +21,10 @@ interface DnsSettings {
   dnsHosts: string;
 }
 
-const ENHANCED_MODES: Array<{ value: DnsSettings['dnsEnhancedMode']; label: string; description: string }> = [
-  { value: 'fake-ip', label: 'Fake-IP', description: '客户端拿到虚拟 IP，由 mihomo 按域名分流，兼容性最好。' },
-  { value: 'redir-host', label: 'Redir-Host', description: '返回真实解析结果，部分应用需要，TUN 下可能变慢。' },
-  { value: 'normal', label: 'Normal', description: '不做增强解析，直接返回上游结果。' },
+const ENHANCED_MODES: Array<{ value: DnsSettings['dnsEnhancedMode']; labelKey: string; descKey: string }> = [
+  { value: 'fake-ip', labelKey: 'dns.modeFakeIp', descKey: 'dns.modeFakeIpDesc' },
+  { value: 'redir-host', labelKey: 'dns.modeRedirHost', descKey: 'dns.modeRedirHostDesc' },
+  { value: 'normal', labelKey: 'dns.modeNormal', descKey: 'dns.modeOff' },
 ];
 
 function Row({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
@@ -44,6 +45,7 @@ const areaClass = 'focus-ring w-full resize-y rounded-lg border border-line/10 b
 export function DnsPage() {
   const { refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const [form, setForm] = useState<DnsSettings | null>(null);
   const [saved, setSaved] = useState<DnsSettings | null>(null);
   const [loading, setLoading] = useState(true);
@@ -58,7 +60,7 @@ export function DnsPage() {
         setForm(data.settings);
         setSaved(data.settings);
       })
-      .catch((error) => { if (!cancelled) toast(error instanceof Error ? error.message : '读取 DNS 设置失败', 'error'); })
+      .catch((error) => { if (!cancelled) toast(error instanceof Error ? error.message : t('dns.loadFailed'), 'error'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [toast]);
@@ -77,12 +79,12 @@ export function DnsPage() {
       const data = await api.patch<{ settings: DnsSettings }>('dns/settings', form, { timeoutMs: 120000 });
       setForm(data.settings);
       setSaved(data.settings);
-      setResult({ ok: true, message: 'DNS 配置已保存并应用' });
+      setResult({ ok: true, message: t('dns.saved') });
       await refreshStatus();
-      toast('DNS 配置已保存并应用', 'success');
+      toast(t('dns.saved'), 'success');
     } catch (error) {
-      setResult({ ok: false, message: error instanceof Error ? error.message : '保存失败' });
-      toast(error instanceof Error ? error.message : '保存 DNS 配置失败', 'error');
+      setResult({ ok: false, message: error instanceof Error ? error.message : t('dns.saveFailed') });
+      toast(error instanceof Error ? error.message : t('dns.saveFailedToast'), 'error');
     } finally {
       setSaving(false);
     }
@@ -100,25 +102,25 @@ export function DnsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted">保存前用 mihomo 校验，应用失败会自动回滚到上一份配置。</p>
+        <p className="text-[12px] text-muted">{t('dns.pageIntro')}</p>
         <div className="flex items-center gap-2">
           {dirty ? <Badge tone="warning">未保存</Badge> : null}
-          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={!dirty || saving} onClick={() => { if (saved) { setForm(saved); setResult(null); } }}>还原</Button>
-          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!dirty} onClick={() => { void save(); }}>保存并应用</Button>
+          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={!dirty || saving} onClick={() => { if (saved) { setForm(saved); setResult(null); } }}>{t('rules.restore')}</Button>
+          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!dirty} onClick={() => { void save(); }}>{t('dns.saveApply')}</Button>
         </div>
       </div>
 
       <Card>
         <div className="flex items-center gap-2 border-b border-line/8 pb-3">
           <Globe className="h-4 w-4 text-accent" />
-          <h3 className="text-sm font-semibold text-ink">DNS 覆盖</h3>
-          <Badge tone={form.dnsOverride ? 'accent' : 'neutral'}>{form.dnsOverride ? '已启用' : '沿用订阅'}</Badge>
+          <h3 className="text-sm font-semibold text-ink">{t('dns.overrideTitle')}</h3>
+          <Badge tone={form.dnsOverride ? 'accent' : 'neutral'}>{form.dnsOverride ? t('dns.enabled') : t('dns.fromSubscription')}</Badge>
         </div>
         <div className="pt-1">
-          <Row title="启用 DNS 覆盖" description="关闭时沿用订阅里的 dns 配置，只覆盖监听端口。">
-            <Switch checked={form.dnsOverride} onChange={(value) => patch('dnsOverride', value)} label="启用 DNS 覆盖" />
+          <Row title={t('dns.enableOverride')} description={t('dns.enableOverrideDesc')}>
+            <Switch checked={form.dnsOverride} onChange={(value) => patch('dnsOverride', value)} label={t('dns.enableOverride')} />
           </Row>
-          <Row title="监听端口" description="mihomo 内置 DNS 监听端口，使用 1024 以上端口避免权限问题。">
+          <Row title={t('dns.port')} description={t('dns.portDesc')}>
             <input
               type="number"
               min={1024}
@@ -128,7 +130,7 @@ export function DnsPage() {
               className={cn(inputClass, 'w-24 text-right tabular')}
             />
           </Row>
-          <Row title="上游 DNS" description="主解析服务器，多个用逗号分隔。支持 DoH / DoT / 普通 UDP 地址。">
+          <Row title={t('dns.nameserver')} description={t('dns.nameserverDesc')}>
             <input
               value={form.dnsNameserver}
               onChange={(event) => patch('dnsNameserver', event.target.value)}
@@ -136,7 +138,7 @@ export function DnsPage() {
               className={cn(inputClass, 'w-[300px] max-w-full')}
             />
           </Row>
-          <Row title="回退 DNS" description="主 DNS 返回污染结果时使用的备用服务器。">
+          <Row title={t('dns.fallback')} description={t('dns.fallbackDesc')}>
             <input
               value={form.dnsFallback}
               onChange={(event) => patch('dnsFallback', event.target.value)}
@@ -144,7 +146,7 @@ export function DnsPage() {
               className={cn(inputClass, 'w-[300px] max-w-full')}
             />
           </Row>
-          <Row title="默认 DNS" description="解析 nameserver / fallback 里的域名时使用的纯 IP DNS。">
+          <Row title={t('dns.defaultNameserver')} description={t('dns.defaultNameserverDesc')}>
             <input
               value={form.dnsDefaultNameserver}
               onChange={(event) => patch('dnsDefaultNameserver', event.target.value)}
@@ -158,7 +160,7 @@ export function DnsPage() {
       <Card>
         <div className="flex items-center gap-2 border-b border-line/8 pb-3">
           <Database className="h-4 w-4 text-accent" />
-          <h3 className="text-sm font-semibold text-ink">解析模式</h3>
+          <h3 className="text-sm font-semibold text-ink">{t('dns.modeTitle')}</h3>
         </div>
         <div className="space-y-2 pt-3">
           {ENHANCED_MODES.map((mode) => (
@@ -178,14 +180,14 @@ export function DnsPage() {
                 className="mt-0.5 h-3.5 w-3.5 accent-[rgb(var(--accent))]"
               />
               <span className="min-w-0">
-                <span className="block text-[12px] font-medium text-ink">{mode.label}</span>
-                <span className="mt-0.5 block text-[11px] text-muted">{mode.description}</span>
+                <span className="block text-[12px] font-medium text-ink">{t(mode.labelKey)}</span>
+                <span className="mt-0.5 block text-[11px] text-muted">{t(mode.descKey)}</span>
               </span>
             </label>
           ))}
         </div>
         <div className="pt-2">
-          <Row title="Fake-IP 网段" description="Fake-IP 模式使用的虚拟网段，避免和局域网冲突。">
+          <Row title={t('dns.fakeIpRange')} description={t('dns.fakeIpRangeDesc')}>
             <input
               value={form.dnsFakeIpRange}
               onChange={(event) => patch('dnsFakeIpRange', event.target.value)}
@@ -194,11 +196,11 @@ export function DnsPage() {
               className={cn(inputClass, 'w-40 disabled:opacity-50')}
             />
           </Row>
-          <Row title="Hosts" description="格式：域名 空格 IP，一行一条；多个 IP 用空格分隔。">
-            <Switch checked={form.dnsUseHosts} onChange={(value) => patch('dnsUseHosts', value)} label="启用 Hosts" />
+          <Row title={t('dns.hostsToggle')} description={t('dns.hostsToggleDesc')}>
+            <Switch checked={form.dnsUseHosts} onChange={(value) => patch('dnsUseHosts', value)} label={t('dns.enableHosts')} />
           </Row>
-          <Row title="遵循规则" description="解析 provider 域名时也走规则分流，适合订阅域名被墙的情况。">
-            <Switch checked={form.dnsRespectRules} onChange={(value) => patch('dnsRespectRules', value)} label="遵循规则" />
+          <Row title={t('dns.respectRules')} description={t('dns.respectRulesDesc')}>
+            <Switch checked={form.dnsRespectRules} onChange={(value) => patch('dnsRespectRules', value)} label={t('dns.respectRules')} />
           </Row>
         </div>
       </Card>
@@ -206,8 +208,8 @@ export function DnsPage() {
       <Card>
         <div className="flex items-center gap-2 border-b border-line/8 pb-3">
           <ShieldAlert className="h-4 w-4 text-accent" />
-          <h3 className="text-sm font-semibold text-ink">Fake-IP 过滤</h3>
-          <span className="text-[10px] text-muted/60">不返回 Fake-IP 的域名</span>
+          <h3 className="text-sm font-semibold text-ink">{t('dns.fakeIpFilter')}</h3>
+          <span className="text-[10px] text-muted/60">{t('dns.fakeIpFilterHint')}</span>
         </div>
         <div className="pt-3">
           <textarea
@@ -218,14 +220,14 @@ export function DnsPage() {
             placeholder={'+.lan\n+.local\n+.msftconnecttest.com'}
             className={cn(areaClass, 'disabled:opacity-50')}
           />
-          <p className="mt-1.5 text-[10px] text-muted/60">一行一条，支持 `+` 通配前缀和域名后缀匹配。</p>
+          <p className="mt-1.5 text-[10px] text-muted/60">{t('dns.fakeIpFilterNote')}</p>
         </div>
       </Card>
 
       <Card>
         <div className="flex items-center gap-2 border-b border-line/8 pb-3">
           <Database className="h-4 w-4 text-accent" />
-          <h3 className="text-sm font-semibold text-ink">Hosts 映射</h3>
+          <h3 className="text-sm font-semibold text-ink">{t('dns.hosts')}</h3>
         </div>
         <div className="pt-3">
           <textarea
@@ -236,7 +238,7 @@ export function DnsPage() {
             placeholder={'router.lan 192.168.1.1\nnas.lan 192.168.1.2 192.168.1.3'}
             className={cn(areaClass, 'disabled:opacity-50')}
           />
-          <p className="mt-1.5 text-[10px] text-muted/60">一行一条，域名后跟一个或多个 IP；`#` 开头为注释。</p>
+          <p className="mt-1.5 text-[10px] text-muted/60">{t('dns.hostsNote')}</p>
         </div>
       </Card>
 
@@ -244,7 +246,7 @@ export function DnsPage() {
         <Card className={cn(result.ok ? 'border-success/25' : 'border-danger/25')}>
           <div className="flex items-center gap-2">
             <CheckCircle2 className={cn('h-4 w-4', result.ok ? 'text-success' : 'text-danger')} />
-            <span className="text-[12px] font-medium text-ink">{result.ok ? '已应用' : '应用失败'}</span>
+            <span className="text-[12px] font-medium text-ink">{result.ok ? t('dns.applied') : t('dns.applyFailed')}</span>
           </div>
           <p className="mt-1.5 text-[11px] text-muted">{result.message}</p>
         </Card>
