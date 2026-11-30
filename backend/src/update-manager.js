@@ -61,18 +61,26 @@ class UpdateManager {
     return { ...this.state, currentVersion: this.currentVersion, arch: this.arch };
   }
 
-  async check() {
-    let xml;
-    try {
-      const response = await fetch(FEED_URL, {
-        headers: { 'User-Agent': 'momo-updater', 'Cache-Control': 'no-cache' },
-        signal: AbortSignal.timeout(20000),
-      });
-      if (!response.ok) throw new Error(`HTTP ${response.status}`);
-      xml = await response.text();
-    } catch (error) {
-      throw new AppError(`检查更新失败：${error.message}`, { status: 502, code: 'update_check_failed' });
+  async fetchFeed() {
+    let lastError;
+    for (let attempt = 0; attempt < 3; attempt += 1) {
+      if (attempt > 0) await new Promise((resolve) => setTimeout(resolve, 1000 * attempt));
+      try {
+        const response = await fetch(FEED_URL, {
+          headers: { 'User-Agent': 'momo-updater', 'Cache-Control': 'no-cache' },
+          signal: AbortSignal.timeout(20000),
+        });
+        if (!response.ok) throw new Error(`HTTP ${response.status}`);
+        return await response.text();
+      } catch (error) {
+        lastError = error;
+      }
     }
+    throw new AppError(`检查更新失败：${lastError?.message || '网络错误'}`, { status: 502, code: 'update_check_failed' });
+  }
+
+  async check() {
+    const xml = await this.fetchFeed();
     const entry = xml.match(/<entry>([\s\S]*?)<\/entry>/);
     const href = entry?.[1].match(/href="(https:\/\/github\.com\/[^"]+\/releases\/tag\/[^"]+)"/)?.[1];
     const tag = href?.split('/releases/tag/')[1];
