@@ -7,6 +7,7 @@ import { api } from '../lib/api';
 import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui';
 import { cn } from '../lib/cn';
 import type { Profile } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 interface OverrideEntry {
   overrideYaml: string;
@@ -20,39 +21,39 @@ interface OverrideEntry {
 
 type OverrideField = keyof OverrideEntry;
 
-const FIELDS: Array<{ key: OverrideField; title: string; description: string; placeholder: string; rows: number }> = [
+const FIELDS: Array<{ key: OverrideField; titleKey: string; descKey: string; placeholder: string; rows: number }> = [
   {
     key: 'prependRules',
-    title: '前置规则',
-    description: '插入到订阅规则最前面，在 MATCH 之前生效。',
+    titleKey: 'overrides.fieldPrependRules',
+    descKey: 'overrides.fieldPrependRulesDesc',
     placeholder: '- DOMAIN-SUFFIX,example.com,PROXY\n- IP-CIDR,1.2.3.0/24,DIRECT,no-resolve',
     rows: 4,
   },
   {
     key: 'appendRules',
-    title: '后置规则',
-    description: '追加到订阅规则最后；如果已有 MATCH，后面的规则不会命中。',
+    titleKey: 'overrides.fieldAppendRules',
+    descKey: 'overrides.fieldAppendRulesDesc',
     placeholder: '- DOMAIN-SUFFIX,corp.lan,DIRECT',
     rows: 3,
   },
   {
     key: 'prependProxies',
-    title: '前置节点',
-    description: '追加自建节点，放在订阅节点之前。',
+    titleKey: 'overrides.fieldPrependProxies',
+    descKey: 'overrides.fieldPrependProxiesDesc',
     placeholder: '- {name: my-node, type: ss, server: example.com, port: 8388, cipher: aes-128-gcm, password: x}',
     rows: 3,
   },
   {
     key: 'prependProxyGroups',
-    title: '前置策略组',
-    description: '添加自己的策略组，可引用订阅节点和自定义节点。',
-    placeholder: '- name: 自建\n  type: select\n  proxies: [my-node, DIRECT]',
+    titleKey: 'overrides.fieldPrependGroups',
+    descKey: 'overrides.fieldPrependGroupsDesc',
+    placeholder: '- name: mine\n  type: select\n  proxies: [my-node, DIRECT]',
     rows: 4,
   },
   {
     key: 'overrideYaml',
-    title: '覆写配置',
-    description: '整段 YAML 深度合并；对象递归合并，proxies / rules 等数组会追加。',
+    titleKey: 'overrides.fieldOverride',
+    descKey: 'overrides.fieldOverrideDesc',
     placeholder: 'dns:\n  enhanced-mode: fake-ip\n  nameserver: [223.5.5.5]\ntun:\n  mtu: 9000',
     rows: 6,
   },
@@ -79,6 +80,7 @@ function changedCount(entry: OverrideEntry) {
 export function OverridesPage() {
   const { refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const profiles = usePolling<{ profiles: Profile[] }>(() => api.get('profiles'), 0);
   const [scope, setScope] = useState<'global' | 'profile'>('global');
   const [globalEntry, setGlobalEntry] = useState<OverrideEntry>(emptyEntry());
@@ -110,7 +112,7 @@ export function OverridesPage() {
         setProfileSaved(profile);
         setProfileId(data.profileId);
       })
-      .catch((error) => { if (!cancelled) toast(error instanceof Error ? error.message : '读取覆写配置失败', 'error'); })
+      .catch((error) => { if (!cancelled) toast(error instanceof Error ? error.message : t('common.loadFailed'), 'error'); })
       .finally(() => { if (!cancelled) setLoading(false); });
     return () => { cancelled = true; };
   }, [toast]);
@@ -137,10 +139,10 @@ export function OverridesPage() {
     try {
       const data = await api.post<{ ok: boolean; output: string }>('overrides/preview', { scope, patch: entry }, { timeoutMs: 60000 });
       setResult(data);
-      toast(data.ok ? '覆写校验通过' : '覆写校验失败', data.ok ? 'success' : 'error');
+      toast(data.ok ? t('overrides.validateOk') : t('overrides.validateFailed'), data.ok ? 'success' : 'error');
       return data.ok;
     } catch (error) {
-      toast(error instanceof Error ? error.message : '校验失败', 'error');
+      toast(error instanceof Error ? error.message : t('overrides.validateError'), 'error');
       return false;
     } finally {
       setBusy(null);
@@ -159,12 +161,12 @@ export function OverridesPage() {
         setProfileEntry(next);
         setProfileSaved(next);
       }
-      setResult({ ok: true, output: '已保存并应用' });
+      setResult({ ok: true, output: t('overrides.saved') });
       await refreshStatus();
-      toast('覆写配置已保存并应用', 'success');
+      toast(t('overrides.saveOk'), 'success');
     } catch (error) {
-      setResult({ ok: false, output: error instanceof Error ? error.message : '保存失败' });
-      toast(error instanceof Error ? error.message : '保存覆写失败', 'error');
+      setResult({ ok: false, output: error instanceof Error ? error.message : t('dns.saveFailed') });
+      toast(error instanceof Error ? error.message : t('overrides.saveFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -183,13 +185,13 @@ export function OverridesPage() {
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <p className="text-[12px] text-muted">
-          覆写独立保存，订阅更新后仍会重新合并。生效顺序：订阅 → 全局覆写 → 当前配置覆写 → 应用设置。
+          {t('overrides.intro')}
         </p>
         <div className="flex flex-wrap items-center gap-2">
-          {dirty ? <Badge tone="warning">未保存</Badge> : null}
-          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={!dirty || Boolean(busy)} onClick={reset}>还原</Button>
-          <Button variant="secondary" size="sm" icon={<ShieldAlert className="h-3.5 w-3.5" />} loading={busy === 'validate'} disabled={Boolean(busy)} onClick={() => { void validate(); }}>校验</Button>
-          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={busy === 'save'} disabled={Boolean(busy) || !dirty} onClick={() => { void save(); }}>保存并应用</Button>
+          {dirty ? <Badge tone="warning">{t('overrides.unsaved')}</Badge> : null}
+          <Button variant="ghost" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={!dirty || Boolean(busy)} onClick={reset}>{t('overrides.restore')}</Button>
+          <Button variant="secondary" size="sm" icon={<ShieldAlert className="h-3.5 w-3.5" />} loading={busy === 'validate'} disabled={Boolean(busy)} onClick={() => { void validate(); }}>{t('overrides.validate')}</Button>
+          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={busy === 'save'} disabled={Boolean(busy) || !dirty} onClick={() => { void save(); }}>{t('overrides.save')}</Button>
         </div>
       </div>
 
@@ -199,7 +201,7 @@ export function OverridesPage() {
           onClick={() => { setScope('global'); setResult(null); }}
           className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium transition', scope === 'global' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
         >
-          <Globe className="h-3 w-3" />全局
+          <Globe className="h-3 w-3" />{t('overrides.scopeGlobal')}
           {changedCount(globalSaved) ? <span className="rounded bg-accent/15 px-1 text-[9px] text-accent">{changedCount(globalSaved)}</span> : null}
         </button>
         <button
@@ -208,7 +210,7 @@ export function OverridesPage() {
           disabled={!hasProfile}
           className={cn('flex items-center gap-1.5 rounded-md px-3 py-1.5 text-[11px] font-medium transition disabled:opacity-40', scope === 'profile' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}
         >
-          <Layers className="h-3 w-3" />{activeProfile ? activeProfile.name : '当前配置'}
+          <Layers className="h-3 w-3" />{activeProfile ? activeProfile.name : t('overrides.scopeProfile')}
           {changedCount(profileSaved) ? <span className="rounded bg-accent/15 px-1 text-[9px] text-accent">{changedCount(profileSaved)}</span> : null}
         </button>
       </div>
@@ -217,8 +219,8 @@ export function OverridesPage() {
         <Card>
           <EmptyState
             icon={<FileCode2 className="h-5 w-5" />}
-            title="还没有启用配置"
-            description="全局覆写会应用到任意订阅；启用一个配置后还可以为它单独添加覆写。"
+            title={t('overrides.noProfileTitle')}
+            description={t('overrides.noProfileDesc')}
           />
         </Card>
       ) : null}
@@ -238,10 +240,10 @@ export function OverridesPage() {
                   className="flex w-full items-center gap-2 px-4 py-3 text-left transition hover:bg-surface2/40"
                 >
                   <ChevronDown className={cn('h-3.5 w-3.5 shrink-0 text-muted transition', !open && '-rotate-90')} />
-                  <span className="text-[12px] font-medium text-ink">{field.title}</span>
-                  {modified ? <Badge tone="warning">已修改</Badge> : null}
-                  {value.trim() ? <span className="rounded bg-surface2 px-1.5 py-0.5 text-[9px] text-muted">{value.split('\n').length} 行</span> : null}
-                  <span className="ml-auto hidden max-w-[420px] truncate text-[10px] text-muted/60 sm:block">{field.description}</span>
+                  <span className="text-[12px] font-medium text-ink">{t(field.titleKey)}</span>
+                  {modified ? <Badge tone="warning">{t('overrides.modified')}</Badge> : null}
+                  {value.trim() ? <span className="rounded bg-surface2 px-1.5 py-0.5 text-[9px] text-muted">{t('overrides.lineCount', { count: value.split('\n').length })}</span> : null}
+                  <span className="ml-auto hidden max-w-[420px] truncate text-[10px] text-muted/60 sm:block">{t(field.descKey)}</span>
                 </button>
                 {open ? (
                   <div className="border-t border-line/8 px-4 py-3">
@@ -265,7 +267,7 @@ export function OverridesPage() {
         <Card className={cn(result.ok ? 'border-success/25' : 'border-danger/25')}>
           <div className="flex items-center gap-2">
             <CheckCircle2 className={cn('h-4 w-4', result.ok ? 'text-success' : 'text-danger')} />
-            <span className="text-[12px] font-medium text-ink">{result.ok ? '校验通过' : '校验失败'}</span>
+            <span className="text-[12px] font-medium text-ink">{result.ok ? t('overrides.validateOk') : t('overrides.validateFailed')}</span>
           </div>
           {result.output ? (
             <pre className="mt-2 max-h-[220px] overflow-auto rounded-lg bg-surface2/60 p-3 mono text-[10px] leading-relaxed text-muted">{result.output}</pre>
@@ -274,7 +276,7 @@ export function OverridesPage() {
       ) : null}
 
       <p className="px-1 text-[10px] text-muted/50">
-        覆写只影响最终运行配置，不会改动订阅文件本身。需要临时看效果可以直接用「配置」页预览最终 YAML。
+        {t('overrides.footer')}
       </p>
     </div>
   );

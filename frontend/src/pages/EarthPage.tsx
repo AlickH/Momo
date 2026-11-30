@@ -7,6 +7,7 @@ import { Globe3D, type GlobeMarker } from '../components/Globe3D';
 import { Map2D } from '../components/Map2D';
 import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui';
 import type { ConnectionsData, GeoLocation, NodeGeo } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 interface Marker extends GeoLocation {
   count: number;
@@ -18,6 +19,7 @@ interface Marker extends GeoLocation {
 }
 
 export function EarthPage() {
+  const { t } = useI18n();
   const connections = usePolling<ConnectionsData>(() => api.get('connections'), 3000);
   const [locations, setLocations] = useState<Record<string, GeoLocation>>({});
   const [origin, setOrigin] = useState<GlobeMarker | null>(null);
@@ -111,7 +113,7 @@ export function EarthPage() {
       const key = `${node.lat.toFixed(3)},${node.lon.toFixed(3)}`;
       const marker = map.get(key) ?? { lat: node.lat, lon: node.lon, city: node.city, country: node.country, countryCode: node.countryCode, count: 0, node: '', nodes: [] };
       marker.count += 1;
-      marker.node = `${marker.count} 节点`;
+      marker.node = t('earth.nodeSuffix', { count: marker.count });
       marker.nodes?.push(node.name);
       map.set(key, marker);
     }
@@ -131,18 +133,18 @@ export function EarthPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted">{dataMode === 'nodes' ? `节点入口服务器分布 · ${nodeTotal} 个节点${nodeData?.unresolved ? ` / ${nodeData.unresolved} 个未解析` : ''}（中转节点显示入口 IP，不代表实际出口）` : `${viewMode === '3d' ? '当前连接目标的 3D' : '当前连接目标的 2D'}地理分布，IP 城市定位来自 IP2Location DB5`}</p>
+        <p className="text-[12px] text-muted">{dataMode === 'nodes' ? t('earth.descNodes', { count: nodeTotal, unresolved: nodeData?.unresolved ? t('earth.descUnresolved', { count: nodeData.unresolved }) : '' }) : t(viewMode === '3d' ? 'earth.desc3d' : 'earth.desc2d')}</p>
         <div className="flex items-center gap-2">
           <div className="flex items-center gap-0.5 rounded-lg border border-line/10 bg-surface2 p-0.5">
-            <button type="button" onClick={() => setDataMode('targets')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${dataMode === 'targets' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>目标分布</button>
-            <button type="button" onClick={() => setDataMode('nodes')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${dataMode === 'nodes' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>节点分布</button>
+            <button type="button" onClick={() => setDataMode('targets')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${dataMode === 'targets' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>{t('earth.tabTargets')}</button>
+            <button type="button" onClick={() => setDataMode('nodes')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${dataMode === 'nodes' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>{t('earth.tabNodes')}</button>
           </div>
           <div className="flex items-center gap-0.5 rounded-lg border border-line/10 bg-surface2 p-0.5">
-            <button type="button" onClick={() => setViewMode('3d')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${viewMode === '3d' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>3D 地球</button>
-            <button type="button" onClick={() => setViewMode('2d')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${viewMode === '2d' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>2D 地图</button>
+            <button type="button" onClick={() => setViewMode('3d')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${viewMode === '3d' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>{t('earth.view3d')}</button>
+            <button type="button" onClick={() => setViewMode('2d')} className={`rounded-md px-2.5 py-1 text-[11px] font-medium transition ${viewMode === '2d' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink'}`}>{t('earth.view2d')}</button>
           </div>
-          <Badge tone="info">{dataMode === 'nodes' ? `${nodeTotal} 节点` : `${total} 活动连接`}</Badge>
-          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>刷新</Button>
+          <Badge tone="info">{dataMode === 'nodes' ? t('earth.nodeCount', { count: nodeTotal }) : t('earth.connectionCount', { count: total })}</Badge>
+          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>{t('common.refresh')}</Button>
         </div>
       </div>
 
@@ -151,34 +153,34 @@ export function EarthPage() {
       ) : (
         <>
           <Card padded={false} className="overflow-hidden">
-            {viewMode === '3d' ? <Globe3D markers={displayMarkers} origin={displayOrigin} /> : <Map2D markers={displayMarkers} origin={displayOrigin} countLabel={dataMode === 'nodes' ? '节点' : '连接'} />}
+            {viewMode === '3d' ? <Globe3D markers={displayMarkers} origin={displayOrigin} /> : <Map2D markers={displayMarkers} origin={displayOrigin} countLabel={t(dataMode === 'nodes' ? 'earth.tabNodes' : 'earth.tabTargets')} />}
           </Card>
 
           {displayMarkers.length === 0 ? (
             <Card>
               <EmptyState
                 icon={<Globe2 className="h-5 w-5" />}
-                title={dataMode === 'nodes' ? '暂无节点位置数据' : '暂无地理位置数据'}
-                description={dataMode === 'nodes' ? '当前配置中没有可解析 server 地址的节点。' : '产生到公网 IP 的连接后，这里会显示目标在地球上的位置。'}
+                title={t(dataMode === 'nodes' ? 'earth.emptyNodesTitle' : 'earth.emptyTargetsTitle')}
+                description={t(dataMode === 'nodes' ? 'earth.emptyNodesDesc' : 'earth.emptyTargetsDesc')}
               />
             </Card>
           ) : (
             <Card>
               <div className="flex items-center gap-2 border-b border-line/8 pb-2.5">
                 <MapPin className="h-4 w-4 text-accent" />
-                <h3 className="text-sm font-semibold text-ink">{dataMode === 'nodes' ? '节点分布' : '目标分布'}</h3>
-                <span className="ml-auto text-[10px] text-muted/60">{dataMode === 'nodes' ? `${nodeData?.nodes.length ?? 0} 个节点` : origin ? `起点 ${origin.city || origin.country}` : resolving ? '正在定位起点…' : '起点未知'}</span>
+                <h3 className="text-sm font-semibold text-ink">{t(dataMode === 'nodes' ? 'earth.nodeDistribution' : 'earth.targetDistribution')}</h3>
+                <span className="ml-auto text-[10px] text-muted/60">{dataMode === 'nodes' ? t('earth.nodesLabel', { count: nodeData?.nodes.length ?? 0 }) : origin ? t('earth.originLabel', { place: origin.city || origin.country }) : resolving ? t('earth.locating') : t('earth.originUnknown')}</span>
               </div>
               {dataMode === 'nodes' ? (
                 <div className="mt-2 max-h-[360px] overflow-y-auto">
                   <table className="w-full border-collapse text-left">
                     <thead className="sticky top-0 bg-surface">
                       <tr className="border-b border-line/8 text-[10px] uppercase tracking-[0.12em] text-muted/60">
-                        <th className="px-1 py-2 font-medium">节点</th>
-                        <th className="px-1 py-2 font-medium">Provider</th>
-                        <th className="px-1 py-2 font-medium">城市</th>
-                        <th className="px-1 py-2 font-medium">国家</th>
-                        <th className="px-1 py-2 text-right font-medium" title="节点配置里的 server，可能是中转入口">入口 IP</th>
+                        <th className="px-1 py-2 font-medium">{t('earth.colNode')}</th>
+                        <th className="px-1 py-2 font-medium">{t('earth.colProvider')}</th>
+                        <th className="px-1 py-2 font-medium">{t('earth.colCity')}</th>
+                        <th className="px-1 py-2 font-medium">{t('earth.colCountry')}</th>
+                        <th className="px-1 py-2 text-right font-medium" title={t('earth.entryIpHint')}>{t('earth.entryIp')}</th>
                       </tr>
                     </thead>
                     <tbody>

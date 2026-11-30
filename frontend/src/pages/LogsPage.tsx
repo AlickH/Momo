@@ -13,17 +13,19 @@ import { formatClock } from '../lib/format';
 import { Badge, Button, Card, ConfirmDialog, EmptyState, SearchInput, Segmented, Switch } from '../components/ui';
 import { cn } from '../lib/cn';
 import type { LogEntry } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 type LevelFilter = 'all' | 'debug' | 'info' | 'warning' | 'error';
 type SourceFilter = 'all' | 'core' | 'app';
 
-const LEVELS: { value: LevelFilter; label: string }[] = [
-  { value: 'all', label: '全部' },
-  { value: 'info', label: '信息' },
-  { value: 'warning', label: '警告' },
-  { value: 'error', label: '错误' },
-  { value: 'debug', label: '调试' },
-];
+const LEVEL_VALUES: LevelFilter[] = ['all', 'info', 'warning', 'error', 'debug'];
+const LEVEL_LABEL_KEY: Record<LevelFilter, string> = {
+  all: 'logs.allLevels',
+  info: 'logs.info',
+  warning: 'logs.warning',
+  error: 'logs.error',
+  debug: 'logs.debug',
+};
 
 const levelStyle: Record<string, string> = {
   debug: 'text-muted border-line/10 bg-surface3',
@@ -33,10 +35,11 @@ const levelStyle: Record<string, string> = {
 };
 
 const levelLabel: Record<string, string> = { debug: 'DEBUG', info: 'INFO', warning: 'WARN', error: 'ERROR' };
-const sourceLabel: Record<string, string> = { core: '内核', app: '应用', http: 'HTTP' };
+const SOURCE_LABEL_KEY: Record<string, string> = { core: 'logs.sourceCore', app: 'logs.sourceApp' };
 
 export function LogsPage() {
   const { toast } = useToast();
+  const { t } = useI18n();
   const [logs, setLogs] = useState<LogEntry[]>([]);
   const [loading, setLoading] = useState(true);
   const [live, setLive] = useState(true);
@@ -73,7 +76,7 @@ export function LogsPage() {
           });
         }
       } catch (error) {
-        if (!stopped && initial) toast(error instanceof ApiError ? error.message : '读取日志失败', 'error');
+        if (!stopped && initial) toast(error instanceof ApiError ? error.message : t('logs.readFailed'), 'error');
       } finally {
         if (!stopped) setLoading(false);
       }
@@ -112,9 +115,9 @@ export function LogsPage() {
       setLogs([]);
       lastId.current = 0;
       setConfirmClear(false);
-      toast('日志已清空', 'success');
+      toast(t('logs.cleared'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '清空失败', 'error');
+      toast(error instanceof Error ? error.message : t('logs.clearFailed'), 'error');
     } finally {
       setClearing(false);
     }
@@ -133,23 +136,23 @@ export function LogsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <Segmented<LevelFilter> value={level} onChange={setLevel} options={LEVELS} size="sm" />
+        <Segmented<LevelFilter> value={level} onChange={setLevel} options={LEVEL_VALUES.map((value) => ({ value, label: t(LEVEL_LABEL_KEY[value]) }))} size="sm" />
         <Segmented<SourceFilter>
           value={source}
           onChange={setSource}
           size="sm"
-          options={[{ value: 'all', label: '全部来源' }, { value: 'core', label: '内核' }, { value: 'app', label: '应用' }]}
+          options={[{ value: 'all', label: t('logs.allSources') }, { value: 'core', label: t('logs.sourceCore') }, { value: 'app', label: t('logs.sourceApp') }]}
         />
-        <SearchInput value={query} onChange={setQuery} placeholder="搜索日志内容" className="w-full sm:ml-auto sm:w-[260px]" />
+        <SearchInput value={query} onChange={setQuery} placeholder={t('logs.searchPlaceholder')} className="w-full sm:ml-auto sm:w-[260px]" />
         <div className="flex items-center gap-1.5">
           <Button
             variant={live ? 'secondary' : 'primary'}
             size="sm"
             icon={live ? <Pause className="h-3.5 w-3.5" /> : <Play className="h-3.5 w-3.5" />}
             onClick={() => setLive((value) => !value)}
-          >{live ? '暂停' : '继续'}</Button>
-          <Button variant="ghost" size="sm" icon={<ArrowDownToLine className="h-3.5 w-3.5" />} onClick={download} disabled={!filtered.length}>导出</Button>
-          <Button variant="ghost" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setConfirmClear(true)}>清空</Button>
+          >{live ? t('logs.pause') : t('logs.resume')}</Button>
+          <Button variant="ghost" size="sm" icon={<ArrowDownToLine className="h-3.5 w-3.5" />} onClick={download} disabled={!filtered.length}>{t('logs.export')}</Button>
+          <Button variant="ghost" size="sm" icon={<Trash2 className="h-3.5 w-3.5" />} onClick={() => setConfirmClear(true)}>{t('logs.clearShort')}</Button>
         </div>
       </div>
 
@@ -157,14 +160,14 @@ export function LogsPage() {
         <div className="flex flex-wrap items-center justify-between gap-2 border-b border-line/8 px-4 py-2.5">
           <div className="flex items-center gap-2 text-[11px] text-muted">
             <ScrollText className="h-3.5 w-3.5" />
-            <span>{filtered.length} 条</span>
+            <span>{t('logs.entryCount', { count: filtered.length })}</span>
             <span className="text-muted/30">/</span>
-            <span>{logs.length} 条缓存</span>
-            {!live ? <Badge tone="warning">已暂停</Badge> : <Badge tone="accent"><span className="h-1 w-1 animate-pulse rounded-full bg-accent" />实时</Badge>}
+            <span>{t('logs.bufferCount', { count: logs.length })}</span>
+            {!live ? <Badge tone="warning">{t('logs.paused')}</Badge> : <Badge tone="accent"><span className="h-1 w-1 animate-pulse rounded-full bg-accent" />{t('logs.live')}</Badge>}
           </div>
           <label className="flex items-center gap-2 text-[11px] text-muted">
-            <span>自动滚动</span>
-            <Switch checked={autoScroll} onChange={setAutoScroll} label="自动滚动" />
+            <span>{t('logs.autoScroll')}</span>
+            <Switch checked={autoScroll} onChange={setAutoScroll} label={t('logs.autoScroll')} />
           </label>
         </div>
         <div
@@ -181,8 +184,8 @@ export function LogsPage() {
           ) : filtered.length === 0 ? (
             <EmptyState
               icon={query ? <SearchX className="h-5 w-5" /> : <ScrollText className="h-5 w-5" />}
-              title={query || level !== 'all' || source !== 'all' ? '没有匹配的日志' : '暂无日志'}
-              description={query ? `没有找到包含 “${query}” 的日志。` : '内核启动后，连接、规则和错误信息会显示在这里。'}
+              title={query || level !== 'all' || source !== 'all' ? t('logs.noMatch') : t('logs.empty')}
+              description={query ? t('logs.noMatchHint', { query }) : t('logs.emptyHint')}
               action={query || level !== 'all' || source !== 'all' ? (
                 <Button variant="secondary" size="sm" onClick={() => { setQuery(''); setLevel('all'); setSource('all'); }}>清除筛选</Button>
               ) : undefined}
@@ -193,7 +196,7 @@ export function LogsPage() {
                 <div key={entry.id} className="log-line rounded px-2 py-1 text-[11.5px] leading-relaxed hover:bg-surface2/40">
                   <span className="mono text-muted/50">{formatClock(entry.time)}</span>
                   <span className={cn('justify-self-start rounded border px-1 py-0.5 text-[8px] font-semibold leading-none mono', levelStyle[entry.level])}>{levelLabel[entry.level] ?? entry.level}</span>
-                  <span className="log-source text-[10px] text-muted/50">{sourceLabel[entry.source] ?? entry.source}</span>
+                  <span className="log-source text-[10px] text-muted/50">{entry.source === 'core' || entry.source === 'app' ? t(SOURCE_LABEL_KEY[entry.source]) : entry.source}</span>
                   <span className="min-w-0 whitespace-pre-wrap break-words font-mono text-ink/80">{entry.message}</span>
                 </div>
               ))}
@@ -209,9 +212,9 @@ export function LogsPage() {
 
       <ConfirmDialog
         open={confirmClear}
-        title="清空日志"
-        message="仅会清空当前内存中的日志，不会删除磁盘上的日志文件。确定继续吗？"
-        confirmText="清空"
+        title={t('logs.clear')}
+        message={t('logs.clearMessage')}
+        confirmText={t('logs.clearConfirm')}
         danger
         pending={clearing}
         onClose={() => { if (!clearing) setConfirmClear(false); }}

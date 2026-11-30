@@ -1,3 +1,5 @@
+import { tGlobal } from './i18n';
+
 export interface TopologyConnection {
   source: string;
   rule: string;
@@ -22,11 +24,11 @@ export interface TopologyLink {
 export const TOPOLOGY_LAYER_COLORS = ['#6a6fc5', '#a8d4a0', '#fddb8a', '#f2a0a0'];
 
 const LABELS = {
-  sourceIPAddress: '来源 IP',
-  ruleMatch: '规则匹配',
-  proxyChainEntry: '代理链入口',
-  proxyChainExit: '代理链出口',
-  unknown: '未知',
+  sourceIPAddress: 'topologyLabels.source',
+  ruleMatch: 'topologyLabels.rule',
+  proxyChainEntry: 'topologyLabels.entry',
+  proxyChainExit: 'topologyLabels.exit',
+  unknown: 'topologyLabels.unknown',
 };
 
 export function buildTopologyData(connections: readonly TopologyConnection[]) {
@@ -56,15 +58,15 @@ export function buildTopologyData(connections: readonly TopologyConnection[]) {
     if (connection.chains.length === 0) continue;
     const chainExit = connection.chains[0];
     const chainEntry = connection.chains.at(-1)!;
-    const sourceNode = addNode(connection.source, 0, LABELS.sourceIPAddress);
-    const ruleNode = addNode(connection.rule, 1, LABELS.ruleMatch);
+    const sourceNode = addNode(connection.source, 0, tGlobal(LABELS.sourceIPAddress));
+    const ruleNode = addNode(connection.rule, 1, tGlobal(LABELS.ruleMatch));
     addLink(sourceNode, ruleNode);
     if (chainEntry === chainExit) {
-      addLink(ruleNode, addNode(chainExit, 3, LABELS.proxyChainExit));
+      addLink(ruleNode, addNode(chainExit, 3, tGlobal(LABELS.proxyChainExit)));
       continue;
     }
-    const entryNode = addNode(chainEntry, 2, LABELS.proxyChainEntry);
-    const exitNode = addNode(chainExit, 3, LABELS.proxyChainExit);
+    const entryNode = addNode(chainEntry, 2, tGlobal(LABELS.proxyChainEntry));
+    const exitNode = addNode(chainExit, 3, tGlobal(LABELS.proxyChainExit));
     addLink(ruleNode, entryNode);
     addLink(entryNode, exitNode);
   }
@@ -74,7 +76,7 @@ export function buildTopologyData(connections: readonly TopologyConnection[]) {
     return {
       id,
       name: nodeNames.get(key) ?? '',
-      nodeType: nodeTypes.get(key) ?? LABELS.unknown,
+      nodeType: tGlobal(nodeTypes.get(key) ?? LABELS.unknown),
       layer,
       itemStyle: { color: TOPOLOGY_LAYER_COLORS[layer] },
     };

@@ -102,14 +102,14 @@ export function Layout() {
             <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
             <span className="min-w-0 flex-1 truncate">
               {statusError
-                ? `无法获取运行状态：${statusError.message}`
+                ? t('layout.statusError', { message: statusError.message })
                 : coreState === 'error'
-                  ? `mihomo 未能运行：${status?.core.lastError || '请查看日志'}`
+                  ? t('layout.coreError', { message: status?.core.lastError || t('layout.checkLogs') })
                   : coreState === 'restarting'
-                    ? 'mihomo 正在重启，稍后自动恢复'
+                    ? t('layout.coreRestarting')
                     : coreState === 'stopped'
-                      ? 'mihomo 已停止，可在概览或设置中重新启动'
-                      : 'mihomo 正在启动'}
+                      ? t('layout.coreStopped')
+                      : t('layout.coreStarting')}
             </span>
             <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3 w-3" />} loading={retrying} onClick={retry} className="h-6 px-2 text-[11px]">{t('common.refresh')}</Button>
           </div>
@@ -122,7 +122,7 @@ export function Layout() {
           </div>
         </main>
       </div>
-      <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="键盘快捷键" description="按 g 后松开，再按对应字母。">
+      <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title={t('shortcuts.title')} description={t('shortcuts.description')}>
         <div className="space-y-2 text-[12px]">
           {[
             ['g o', t('shortcuts.overview')],

@@ -4,6 +4,7 @@ import { feature } from 'topojson-client';
 import world from 'world-atlas/countries-110m.json';
 import { Minus, Plus, RotateCcw } from 'lucide-react';
 import type { GlobeMarker } from './Globe3D';
+import { useI18n } from '../context/I18nContext';
 
 const WIDTH = 1000;
 const HEIGHT = 500;
@@ -30,7 +31,8 @@ function clampView(view: ViewBox): ViewBox {
   };
 }
 
-export function Map2D({ markers, origin, countLabel = '连接' }: { markers: GlobeMarker[]; origin: GlobeMarker | null; countLabel?: string }) {
+export function Map2D({ markers, origin, countLabel }: { markers: GlobeMarker[]; origin: GlobeMarker | null; countLabel?: string }) {
+  const { t } = useI18n();
   const [view, setView] = useState<ViewBox>(DEFAULT_VIEW);
   const [hover, setHover] = useState<{ x: number; y: number; marker: GlobeMarker } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -140,7 +142,7 @@ export function Map2D({ markers, origin, countLabel = '连接' }: { markers: Glo
         })}
       </svg>
       <div className="pointer-events-none absolute bottom-2 left-3 text-[10px] text-muted/60">
-        {markers.length} 个目标 · 滚轮缩放 · 拖动平移
+        {t('map.targets', { count: markers.length })}
       </div>
       {hover ? (
         <div
@@ -150,7 +152,7 @@ export function Map2D({ markers, origin, countLabel = '连接' }: { markers: Glo
           onPointerLeave={hideSoon}
         >
           <div className="font-medium">{hover.marker.city || hover.marker.country}</div>
-          <div className="mt-0.5 text-muted">{hover.marker.countryCode} · {hover.marker.count} {hover.marker.nodes?.length ? '节点' : countLabel}</div>
+          <div className="mt-0.5 text-muted">{hover.marker.countryCode} · {hover.marker.count} {hover.marker.nodes?.length ? t('map.nodes') : countLabel}</div>
           {hover.marker.nodes?.length ? (
             <div className="mt-1 max-h-[50vh] space-y-0.5 overflow-y-auto pr-1 text-muted/80">
               {hover.marker.nodes.map((name, index) => (
@@ -158,14 +160,14 @@ export function Map2D({ markers, origin, countLabel = '连接' }: { markers: Glo
               ))}
             </div>
           ) : (
-            <div className="mt-0.5 text-muted">节点：{hover.marker.node || 'DIRECT'}</div>
+            <div className="mt-0.5 text-muted">{t('map.nodeLabel', { name: hover.marker.node || 'DIRECT' })}</div>
           )}
         </div>
       ) : null}
       <div className="absolute right-2 bottom-2 flex items-center gap-1 rounded-lg border border-line/10 bg-surface/90 p-1 shadow-soft backdrop-blur">
-        <button type="button" title="缩小" onClick={() => zoomAt(1.3)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><Minus className="h-3.5 w-3.5" /></button>
-        <button type="button" title="放大" onClick={() => zoomAt(1 / 1.3)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><Plus className="h-3.5 w-3.5" /></button>
-        <button type="button" title="重置" onClick={() => setView(DEFAULT_VIEW)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><RotateCcw className="h-3.5 w-3.5" /></button>
+        <button type="button" title={t('map.zoomOut')} onClick={() => zoomAt(1.3)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><Minus className="h-3.5 w-3.5" /></button>
+        <button type="button" title={t('map.zoomIn')} onClick={() => zoomAt(1 / 1.3)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><Plus className="h-3.5 w-3.5" /></button>
+        <button type="button" title={t('map.reset')} onClick={() => setView(DEFAULT_VIEW)} className="flex h-7 w-7 items-center justify-center rounded-md text-muted hover:bg-surface2 hover:text-ink"><RotateCcw className="h-3.5 w-3.5" /></button>
       </div>
     </div>
   );

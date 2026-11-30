@@ -30,25 +30,26 @@ import { usePolling } from '../hooks/usePolling';
 import { useNow } from '../hooks/useNow';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
-import { formatBytes, formatDate, formatExpiry, formatNumber, formatRate, formatUptime, percent, shortCoreVersion, timeAgo } from '../lib/format';
+import { formatBytes, formatDate, formatExpiry, formatNumber, formatRate, formatTimeAgo, formatUptime, percent, shortCoreVersion } from '../lib/format';
 import { readIpCache, writeIpCache, type IpCheckResult } from '../lib/ip-cache';
 import { TrafficChart } from '../components/TrafficChart';
 import { MiniChart } from '../components/MiniChart';
 import { Badge, Button, Card, ConfirmDialog, Modal, ProgressBar, Skeleton, StatusDot } from '../components/ui';
 import { cn } from '../lib/cn';
 import type { LogEntry, ProxiesData, Provider, SmartWeight } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 const OVERVIEW_CARDS = [
-  { key: 'traffic', label: '实时流量' },
-  { key: 'stats', label: '统计卡片' },
-  { key: 'trends', label: '运行趋势' },
-  { key: 'providerTraffic', label: '订阅流量' },
-  { key: 'groups', label: '策略组' },
-  { key: 'core', label: '内核状态' },
-  { key: 'profile', label: '当前配置' },
-  { key: 'ip', label: 'IP 检测' },
-  { key: 'smart', label: 'Smart 权重' },
-  { key: 'logs', label: '最近日志' },
+  { key: 'traffic', labelKey: 'overview.cardTraffic' },
+  { key: 'stats', labelKey: 'overview.cardStats' },
+  { key: 'trends', labelKey: 'overview.cardTrends' },
+  { key: 'providerTraffic', labelKey: 'overview.cardProviderTraffic' },
+  { key: 'groups', labelKey: 'overview.cardGroups' },
+  { key: 'core', labelKey: 'overview.cardCore' },
+  { key: 'profile', labelKey: 'overview.cardProfile' },
+  { key: 'ip', labelKey: 'overview.cardIp' },
+  { key: 'smart', labelKey: 'overview.cardSmart' },
+  { key: 'logs', labelKey: 'overview.cardLogs' },
 ] as const;
 
 type OverviewCardKey = typeof OVERVIEW_CARDS[number]['key'];
@@ -64,15 +65,6 @@ const CARD_COLUMN: Record<OverviewCardKey, 'left' | 'right'> = {
   ip: 'right',
   smart: 'right',
   logs: 'right',
-};
-
-const stateLabel: Record<string, string> = {
-  running: '运行中',
-  starting: '启动中',
-  restarting: '重启中',
-  stopping: '停止中',
-  stopped: '已停止',
-  error: '异常',
 };
 
 function StatCard({
@@ -99,6 +91,7 @@ function StatCard({
 }
 
 function CoreRing({ state, version }: { state: string; version: string | null }) {
+  const { t } = useI18n();
   const active = state === 'running';
   const tone = active ? 'rgb(var(--success))' : state === 'error' ? 'rgb(var(--danger))' : 'rgb(var(--warning))';
   return (
@@ -120,7 +113,7 @@ function CoreRing({ state, version }: { state: string; version: string | null })
       </svg>
       <div className="absolute inset-0 flex flex-col items-center justify-center">
         <StatusDot tone={active ? 'success' : state === 'error' ? 'danger' : 'warning'} pulse={active || state === 'starting'} />
-        <span className="mt-1.5 text-sm font-semibold text-ink">{stateLabel[state] ?? state}</span>
+        <span className="mt-1.5 text-sm font-semibold text-ink">{t(`core.${state}`)}</span>
         <span className="mt-0.5 max-w-[96px] truncate mono text-[10px] text-muted" title={version ?? ''}>{version ? shortCoreVersion(version) : 'mihomo'}</span>
       </div>
     </div>
@@ -130,6 +123,7 @@ function CoreRing({ state, version }: { state: string; version: string | null })
 export function OverviewPage() {
   const { status, traffic, refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t, locale } = useI18n();
   const now = useNow(1000);
   const [coreBusy, setCoreBusy] = useState(false);
   const [ipBusy, setIpBusy] = useState(false);
@@ -212,9 +206,9 @@ export function OverviewPage() {
     try {
       await api.post('core/start', undefined, { timeoutMs: 90000 });
       await refreshStatus();
-      toast('mihomo 内核已启动', 'success');
+      toast(t('core.startDone'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '启动失败', 'error');
+      toast(error instanceof Error ? error.message : t('core.startFailed'), 'error');
     } finally {
       setCoreBusy(false);
     }
@@ -226,9 +220,9 @@ export function OverviewPage() {
       await api.post('core/stop', undefined, { timeoutMs: 60000 });
       await refreshStatus();
       setConfirmStop(false);
-      toast('mihomo 内核已停止', 'success');
+      toast(t('core.stopDone'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '停止失败', 'error');
+      toast(error instanceof Error ? error.message : t('core.stopFailed'), 'error');
     } finally {
       setCoreBusy(false);
     }
@@ -239,9 +233,9 @@ export function OverviewPage() {
     try {
       await api.post('core/restart', undefined, { timeoutMs: 90000 });
       await refreshStatus();
-      toast('mihomo 内核已重启', 'success');
+      toast(t('core.restartDone'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '重启失败', 'error');
+      toast(error instanceof Error ? error.message : t('core.restartFailed'), 'error');
     } finally {
       setCoreBusy(false);
     }
@@ -264,30 +258,30 @@ export function OverviewPage() {
               <div>
                 <h3 className="flex items-center gap-2 text-sm font-semibold text-ink">
                   <Radio className="h-4 w-4 text-accent" />
-                  实时流量
+                  {t('overview.cardTraffic')}
                 </h3>
                 <div className="mt-3 flex flex-wrap items-end gap-x-8 gap-y-3">
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] text-muted">
                       <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--chart-up))]" />
-                      上传速度
+                      {t('overview.upstream')}
                     </div>
                     <div className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-ink tabular">{formatRate(traffic?.up ?? 0)}</div>
-                    <div className="mt-1.5 text-[11px] text-muted/70">累计 {formatBytes(traffic?.upTotal ?? 0)}</div>
+                    <div className="mt-1.5 text-[11px] text-muted/70">{t('overview.totalUp', { value: formatBytes(traffic?.upTotal ?? 0) })}</div>
                   </div>
                   <div>
                     <div className="flex items-center gap-1.5 text-[11px] text-muted">
                       <span className="h-1.5 w-1.5 rounded-full bg-[rgb(var(--chart-down))]" />
-                      下载速度
+                      {t('overview.downstream')}
                     </div>
                     <div className="mt-1 text-[28px] font-semibold leading-none tracking-tight text-ink tabular">{formatRate(traffic?.down ?? 0)}</div>
-                    <div className="mt-1.5 text-[11px] text-muted/70">累计 {formatBytes(traffic?.downTotal ?? 0)}</div>
+                    <div className="mt-1.5 text-[11px] text-muted/70">{t('overview.totalDown', { value: formatBytes(traffic?.downTotal ?? 0) })}</div>
                   </div>
                 </div>
               </div>
               <div className="flex items-center gap-3 text-[11px] text-muted">
-                <span className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full bg-[rgb(var(--chart-up))]" />上传</span>
-                <span className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full bg-[rgb(var(--chart-down))]" />下载</span>
+                <span className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full bg-[rgb(var(--chart-up))]" />{t('overview.legendUp')}</span>
+                <span className="flex items-center gap-1.5"><span className="h-1.5 w-5 rounded-full bg-[rgb(var(--chart-down))]" />{t('overview.legendDown')}</span>
               </div>
             </div>
             <div className="mt-2 px-2 pb-3">
@@ -296,23 +290,23 @@ export function OverviewPage() {
           </Card>
 
           <div style={cardStyle('stats')} className={cardClass('stats', 'grid grid-cols-2 gap-3 sm:grid-cols-4')}>
-            <StatCard icon={<ArrowDownToLine className="h-4 w-4" />} label="下载总量" value={formatBytes(traffic?.downTotal ?? 0)} sub="本次内核运行" />
-            <StatCard icon={<ArrowUpFromLine className="h-4 w-4" />} label="上传总量" value={formatBytes(traffic?.upTotal ?? 0)} sub="本次内核运行" />
-            <StatCard icon={<Cable className="h-4 w-4" />} label="活动连接" value={formatNumber(status!.connections)} sub={running ? '实时连接数' : '内核未运行'} />
-            <StatCard icon={<Cpu className="h-4 w-4" />} label="内存占用" value={formatBytes(traffic?.memory ?? 0)} sub="mihomo 进程" />
+            <StatCard icon={<ArrowDownToLine className="h-4 w-4" />} label={t('overview.downloadTotal')} value={formatBytes(traffic?.downTotal ?? 0)} sub={t('overview.thisRun')} />
+            <StatCard icon={<ArrowUpFromLine className="h-4 w-4" />} label={t('overview.uploadTotal')} value={formatBytes(traffic?.upTotal ?? 0)} sub={t('overview.thisRun')} />
+            <StatCard icon={<Cable className="h-4 w-4" />} label={t('overview.activeConnections')} value={formatNumber(status!.connections, locale)} sub={running ? t('overview.realtimeConnections') : t('overview.coreNotRunning')} />
+            <StatCard icon={<Cpu className="h-4 w-4" />} label={t('overview.memoryUsage')} value={formatBytes(traffic?.memory ?? 0)} sub={t('overview.mihomoProcess')} />
           </div>
 
           <Card style={cardStyle('trends')} className={cardClass('trends')}>
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Activity className="h-4 w-4 text-accent" />运行趋势</h3>
-                <p className="mt-0.5 text-[12px] text-muted">最近 60 个采样</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Activity className="h-4 w-4 text-accent" />{t('overview.trends')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.trendsDesc')}</p>
               </div>
             </div>
             <div className="mt-4 grid gap-5 sm:grid-cols-2">
               <div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted">内存占用</span>
+                  <span className="text-muted">{t('overview.memoryUsage')}</span>
                   <span className="text-ink">{formatBytes(traffic?.memory ?? 0)}</span>
                 </div>
                 <div className="mt-2 h-[52px]">
@@ -321,8 +315,8 @@ export function OverviewPage() {
               </div>
               <div>
                 <div className="flex items-center justify-between text-[11px]">
-                  <span className="text-muted">活动连接</span>
-                  <span className="text-ink">{formatNumber(status!.connections)}</span>
+                  <span className="text-muted">{t('overview.connectionsLabel')}</span>
+                  <span className="text-ink">{formatNumber(status!.connections, locale)}</span>
                 </div>
                 <div className="mt-2 h-[52px]">
                   <MiniChart history={traffic?.connectionsHistory ?? []} colorVar="--accent" floor={10} format={formatNumber} />
@@ -334,15 +328,15 @@ export function OverviewPage() {
           <Card style={cardStyle('providerTraffic')} className={cardClass('providerTraffic')}>
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Database className="h-4 w-4 text-accent" />订阅流量</h3>
-                <p className="mt-0.5 text-[12px] text-muted">provider 的 subscription-info</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Database className="h-4 w-4 text-accent" />{t('overview.cardProviderTraffic')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.providerTrafficDesc')}</p>
               </div>
               {providerTotals.total > 0 ? (
                 <span className="text-[11px] text-muted">已用 {formatBytes(providerTotals.used)} / {formatBytes(providerTotals.total)}</span>
               ) : null}
             </div>
             {trafficProviders.length === 0 ? (
-              <p className="mt-4 rounded-xl border border-dashed border-line/10 px-4 py-5 text-center text-[12px] text-muted">当前 provider 没有订阅流量信息</p>
+              <p className="mt-4 rounded-xl border border-dashed border-line/10 px-4 py-5 text-center text-[12px] text-muted">{t('overview.noProviderTraffic')}</p>
             ) : (
               <div className="mt-4 grid gap-4 sm:grid-cols-2">
                 {trafficProviders.map((provider) => {
@@ -359,8 +353,8 @@ export function OverviewPage() {
                       <ProgressBar value={pct} tone={pct > 90 ? 'danger' : pct > 70 ? 'warning' : 'accent'} className="mt-1.5" />
                       <div className="mt-1.5 flex items-center justify-between text-[10px] text-muted/60">
                         <span>{pct.toFixed(1)}%</span>
-                        <span className={expiry.expired ? 'text-danger' : ''} title="来自 provider 的 subscription-info.expire，是套餐/订阅到期时间，不是本轮流量的重置时间">
-                          {expiry.expired ? '已过期' : Number.isFinite(expiry.days) ? `${expiry.days} 天后套餐到期` : '长期有效'}
+                        <span className={expiry.expired ? 'text-danger' : ''} title={t('overview.planExpiresTooltip')}>
+                          {expiry.expired ? t('overview.expired') : Number.isFinite(expiry.days) ? t('overview.planExpires', { days: expiry.days }) : t('overview.neverExpires')}
                         </span>
                       </div>
                     </div>
@@ -373,11 +367,11 @@ export function OverviewPage() {
           <Card style={cardStyle('groups')} className={cardClass('groups')}>
             <div className="flex items-center justify-between gap-3">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Waypoints className="h-4 w-4 text-accent" />策略组</h3>
-                <p className="mt-0.5 text-[12px] text-muted">当前节点选择与自动策略</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Waypoints className="h-4 w-4 text-accent" />{t('overview.cardGroups')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.groupsDesc')}</p>
               </div>
               <Link to="/proxies" className="flex items-center gap-1 text-[12px] font-medium text-accent hover:underline">
-                全部代理 <ArrowRight className="h-3 w-3" />
+                {t('overview.allProxies')} <ArrowRight className="h-3 w-3" />
               </Link>
             </div>
             <div className="mt-4 grid gap-2.5 sm:grid-cols-2">
@@ -385,7 +379,7 @@ export function OverviewPage() {
                 <><Skeleton className="h-[86px]" /><Skeleton className="h-[86px]" /></>
               ) : groups.length === 0 ? (
                 <div className="col-span-full rounded-xl border border-dashed border-line/10 px-4 py-6 text-center text-[12px] text-muted">
-                  当前配置没有策略组，添加订阅后这里会显示节点分组。
+                  {t('overview.noGroups')}
                 </div>
               ) : groups.slice(0, 4).map((group) => (
                 <Link key={group.name} to="/proxies" className="group rounded-xl border border-line/8 bg-surface2/45 px-3.5 py-3 transition hover:border-accent/20 hover:bg-surface2">
@@ -397,8 +391,8 @@ export function OverviewPage() {
                     <Badge tone={group.type === 'Selector' ? 'accent' : group.type === 'URLTest' ? 'info' : 'neutral'}>{group.type}</Badge>
                   </div>
                   <div className="mt-2.5 flex items-center justify-between gap-2">
-                    <span className="truncate text-[12px] text-muted">{group.now || '未选择'}</span>
-                    <span className="shrink-0 text-[11px] text-muted/60">{group.all.length} 节点</span>
+                    <span className="truncate text-[12px] text-muted">{group.now || t('overview.notSelected')}</span>
+                    <span className="shrink-0 text-[11px] text-muted/60">{t('overview.nodeCount', { count: group.all.length })}</span>
                   </div>
                 </Link>
               ))}
@@ -410,10 +404,10 @@ export function OverviewPage() {
           <Card style={cardStyle('core')} className={cardClass('core')}>
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Cpu className="h-4 w-4 text-accent" />内核状态</h3>
-                <p className="mt-0.5 text-[12px] text-muted">mihomo 内核</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Cpu className="h-4 w-4 text-accent" />{t('overview.coreTitle')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.coreDesc')}</p>
               </div>
-              <Link to="/settings" className="rounded-lg p-1.5 text-muted transition hover:bg-surface2 hover:text-ink" aria-label="内核设置">
+              <Link to="/settings" className="rounded-lg p-1.5 text-muted transition hover:bg-surface2 hover:text-ink" aria-label={t('overview.coreSettings')}>
                 <ServerCog className="h-4 w-4" />
               </Link>
             </div>
@@ -426,11 +420,11 @@ export function OverviewPage() {
             ) : null}
             <div className="mt-3 grid grid-cols-2 gap-x-4 gap-y-3 border-t border-line/8 pt-3">
               <div>
-                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">运行时长</div>
-                <div className="mt-1 text-xs text-ink">{formatUptime(core.startedAt, now)}</div>
+                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('overview.uptime')}</div>
+                <div className="mt-1 text-xs text-ink">{formatUptime(core.startedAt, now, t)}</div>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">代理端口</div>
+                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('overview.mixedPort')}</div>
                 <div className="mt-1 text-xs text-ink tabular">{settings.mixedPort}</div>
               </div>
               <div>
@@ -438,31 +432,31 @@ export function OverviewPage() {
                 <div className="mt-1 text-xs text-ink tabular">{core.pid ?? '—'}</div>
               </div>
               <div>
-                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">局域网</div>
-                <div className="mt-1 text-xs text-ink">{settings.allowLan ? '已允许' : '已关闭'}</div>
+                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('overview.lan')}</div>
+                <div className="mt-1 text-xs text-ink">{settings.allowLan ? t('overview.allowed') : t('overview.disabled')}</div>
               </div>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-line/8 pt-3">
               {running ? (
                 <>
-                  <Button variant="danger" size="sm" icon={<Power className="h-3.5 w-3.5" />} loading={coreBusy} onClick={() => setConfirmStop(true)}>停止内核</Button>
-                  <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={coreBusy} onClick={() => { void restartCore(); }}>重启</Button>
+                  <Button variant="danger" size="sm" icon={<Power className="h-3.5 w-3.5" />} loading={coreBusy} onClick={() => setConfirmStop(true)}>{t('core.stop')}</Button>
+                  <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} disabled={coreBusy} onClick={() => { void restartCore(); }}>{t('core.restart')}</Button>
                 </>
               ) : (
-                <Button variant="primary" size="sm" icon={<Play className="h-3.5 w-3.5" />} loading={coreBusy} disabled={activeState === 'starting' || activeState === 'restarting'} onClick={() => { void startCore(); }}>启动内核</Button>
+                <Button variant="primary" size="sm" icon={<Play className="h-3.5 w-3.5" />} loading={coreBusy} disabled={activeState === 'starting' || activeState === 'restarting'} onClick={() => { void startCore(); }}>{t('core.start')}</Button>
               )}
-              <span className="ml-auto flex items-center gap-1 text-[11px] text-muted"><ListFilter className="h-3 w-3" /> {settings.mode === 'rule' ? '规则模式' : settings.mode === 'global' ? '全局模式' : '直连模式'}</span>
+              <span className="ml-auto flex items-center gap-1 text-[11px] text-muted"><ListFilter className="h-3 w-3" /> {settings.mode === 'rule' ? t('overview.modeRule') : settings.mode === 'global' ? t('overview.modeGlobal') : t('overview.modeDirect')}</span>
             </div>
-            <div className="mt-2 flex items-center gap-1 text-[11px] text-muted/60"><ShieldCheck className="h-3 w-3" /> 仅管理员可管理</div>
+            <div className="mt-2 flex items-center gap-1 text-[11px] text-muted/60"><ShieldCheck className="h-3 w-3" /> {t('overview.adminOnly')}</div>
           </Card>
 
           <Card style={cardStyle('profile')} className={cardClass('profile')}>
             <div className="flex items-start justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Layers className="h-4 w-4 text-accent" />当前配置</h3>
-                <p className="mt-0.5 text-[12px] text-muted">当前使用</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Layers className="h-4 w-4 text-accent" />{t('overview.cardProfile')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.currentlyInUse')}</p>
               </div>
-              <Link to="/profiles" className="flex items-center gap-1 text-[12px] text-accent hover:underline">管理 <ArrowRight className="h-3 w-3" /></Link>
+              <Link to="/profiles" className="flex items-center gap-1 text-[12px] text-accent hover:underline">{t('overview.manage')} <ArrowRight className="h-3 w-3" /></Link>
             </div>
             {profile ? (
               <div className="mt-4">
@@ -470,7 +464,7 @@ export function OverviewPage() {
                   <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-accent/15 bg-accent/8 text-accent"><Layers className="h-4 w-4" /></span>
                   <div className="min-w-0">
                     <div className="truncate text-[14px] font-medium text-ink">{profile.name}</div>
-                    <div className="text-[11px] text-muted">{profile.source === 'url' ? '订阅链接' : '本地配置'} · {timeAgo(profile.updatedAt)}更新</div>
+                    <div className="text-[11px] text-muted">{t(profile.source === 'url' ? 'profiles.sourceUrl' : 'profiles.sourceFile')} · {t('profiles.updatedAgo', { time: formatTimeAgo(profile.updatedAt, t) })}</div>
                   </div>
                 </div>
                 {subscription ? (
@@ -487,8 +481,8 @@ export function OverviewPage() {
                   </div>
                 ) : null}
                 <div className="mt-4 flex items-center gap-4 border-t border-line/8 pt-3 text-[11px] text-muted">
-                  <span className="flex items-center gap-1"><Waypoints className="h-3 w-3" /> {profile.proxyCount} 代理</span>
-                  <span className="flex items-center gap-1"><ListFilter className="h-3 w-3" /> {proxies.data?.groups.length ?? 0} 策略组</span>
+                  <span className="flex items-center gap-1"><Waypoints className="h-3 w-3" /> {t('overview.proxyCount', { count: profile.proxyCount })}</span>
+                  <span className="flex items-center gap-1"><ListFilter className="h-3 w-3" /> {t('overview.groupCount', { count: proxies.data?.groups.length ?? 0 })}</span>
                 </div>
               </div>
             ) : (
@@ -502,8 +496,8 @@ export function OverviewPage() {
           <Card style={cardStyle('ip')} className={cardClass('ip')}>
             <div className="flex items-center justify-between">
               <div>
-                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Globe2 className="h-4 w-4 text-accent" />IP 检测</h3>
-                <p className="mt-0.5 text-[12px] text-muted">对比代理出口与直连出口</p>
+                <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Globe2 className="h-4 w-4 text-accent" />{t('overview.cardIp')}</h3>
+                <p className="mt-0.5 text-[12px] text-muted">{t('overview.ipDesc')}</p>
               </div>
               <Button
                 variant="ghost"
@@ -517,24 +511,24 @@ export function OverviewPage() {
                     setIpResult(result);
                     writeIpCache(result);
                   } catch (error) {
-                    toast(error instanceof Error ? error.message : 'IP 检测失败', 'error');
+                    toast(error instanceof Error ? error.message : t('overview.ipFailed'), 'error');
                   } finally {
                     setIpBusy(false);
                   }
                 }}
               >
-                检测
+                {t('overview.checkNow')}
               </Button>
             </div>
             <div className="mt-3 space-y-2">
               {ipResult ? (
                 <>
-                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">代理出口</span><span className="mono text-ink">{ipResult.proxyIp || '—'}</span></div>
-                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">直连出口</span><span className="mono text-ink">{ipResult.directIp || '—'}</span></div>
-                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">状态</span><span className={ipResult.same ? 'text-warning' : 'text-success'}>{ipResult.same ? '与直连相同' : '已走代理'}</span></div>
-                  <div className="text-right text-[9px] text-muted/50">检测于 {new Date(ipResult.checkedAt).toLocaleString('zh-CN', { hour12: false })}</div>
+                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">{t('overview.ipProxy')}</span><span className="mono text-ink">{ipResult.proxyIp || '—'}</span></div>
+                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">{t('overview.ipDirect')}</span><span className="mono text-ink">{ipResult.directIp || '—'}</span></div>
+                  <div className="flex items-center justify-between text-[11px]"><span className="text-muted">{t('overview.ipStatus')}</span><span className={ipResult.same ? 'text-warning' : 'text-success'}>{ipResult.same ? t('overview.ipSame') : t('overview.ipProxied')}</span></div>
+                  <div className="text-right text-[9px] text-muted/50">{t('overview.checkedAt', { time: new Date(ipResult.checkedAt).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', { hour12: false }) })}</div>
                 </>
-              ) : <p className="py-2 text-center text-[11px] text-muted">点击检测获取当前出口 IP</p>}
+              ) : <p className="py-2 text-center text-[11px] text-muted">{t('overview.ipIdle')}</p>}
             </div>
           </Card>
 
@@ -542,8 +536,8 @@ export function OverviewPage() {
             <Card style={cardStyle('smart')} className={cardClass('smart')}>
               <div className="flex items-center justify-between">
                 <div>
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />Smart 权重</h3>
-                  <p className="mt-0.5 text-[12px] text-muted">smart 内核的节点评分</p>
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><Sparkles className="h-4 w-4 text-accent" />{t('overview.cardSmart')}</h3>
+                  <p className="mt-0.5 text-[12px] text-muted">{t('overview.smartDesc')}</p>
                 </div>
                 <Badge tone="info">Smart</Badge>
               </div>
@@ -567,8 +561,8 @@ export function OverviewPage() {
 
           <Card style={cardStyle('logs')} className={cardClass('logs')}>
             <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ScrollText className="h-4 w-4 text-accent" />最近日志</h3>
-              <Link to="/logs" className="text-[12px] text-accent hover:underline">查看全部</Link>
+              <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><ScrollText className="h-4 w-4 text-accent" />{t('overview.cardLogs')}</h3>
+              <Link to="/logs" className="text-[12px] text-accent hover:underline">{t('overview.viewAll')}</Link>
             </div>
             <div className="mt-3 space-y-2">
               {recentLogs.length === 0 ? (
@@ -586,17 +580,17 @@ export function OverviewPage() {
       </div>
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted/50">
-        <span className="flex items-center gap-1.5"><Timer className="h-3 w-3" /> 实时推送 · 内核 {core.version ?? '—'}</span>
-        <span>最近更新 {formatDate(proxies.lastUpdated ?? Date.now())}</span>
+        <span className="flex items-center gap-1.5"><Timer className="h-3 w-3" /> {t('overview.realtimePush')} · {core.version ?? '—'}</span>
+        <span>{t('profiles.updatedAgo', { time: formatDate(proxies.lastUpdated ?? Date.now()) })}</span>
       </div>
 
-      <Modal open={cardsOpen} onClose={() => setCardsOpen(false)} title="概览卡片" description="选择要显示的卡片，设置保存在浏览器本地。">
+      <Modal open={cardsOpen} onClose={() => setCardsOpen(false)} title={t('overview.cardsTitle')} description={t('overview.cardsDesc')}>
         <div className="space-y-4">
           {(['left', 'right'] as const).map((column) => {
             const columnKeys = cardOrder.filter((key) => CARD_COLUMN[key] === column);
             return (
               <div key={column}>
-                <div className="mb-1 px-2 text-[10px] uppercase tracking-[0.14em] text-muted/50">{column === 'left' ? '左栏' : '右栏'}</div>
+                <div className="mb-1 px-2 text-[10px] uppercase tracking-[0.14em] text-muted/50">{t(column === 'left' ? 'overview.leftColumn' : 'overview.rightColumn')}</div>
                 <div className="space-y-1">
                   {columnKeys.map((key) => {
                     const card = OVERVIEW_CARDS.find((item) => item.key === key)!;
@@ -610,11 +604,11 @@ export function OverviewPage() {
                     onChange={(event) => toggleCard(card.key, event.target.checked)}
                     className="h-4 w-4 accent-[rgb(var(--accent))]"
                   />
-                  <span>{card.label}</span>
+                  <span>{t(card.labelKey)}</span>
                 </label>
                 <div className="flex items-center gap-0.5">
-                  <button type="button" disabled={index === 0} onClick={() => moveCard(key, -1)} className="rounded p-1 text-muted transition hover:bg-surface3 hover:text-ink disabled:opacity-25" title="上移"><ChevronUp className="h-3.5 w-3.5" /></button>
-                  <button type="button" disabled={index === columnKeys.length - 1} onClick={() => moveCard(key, 1)} className="rounded p-1 text-muted transition hover:bg-surface3 hover:text-ink disabled:opacity-25" title="下移"><ChevronDown className="h-3.5 w-3.5" /></button>
+                  <button type="button" disabled={index === 0} onClick={() => moveCard(key, -1)} className="rounded p-1 text-muted transition hover:bg-surface3 hover:text-ink disabled:opacity-25" title={t('overview.moveUp')}><ChevronUp className="h-3.5 w-3.5" /></button>
+                  <button type="button" disabled={index === columnKeys.length - 1} onClick={() => moveCard(key, 1)} className="rounded p-1 text-muted transition hover:bg-surface3 hover:text-ink disabled:opacity-25" title={t('overview.moveDown')}><ChevronDown className="h-3.5 w-3.5" /></button>
                 </div>
               </div>
                     );
@@ -628,9 +622,9 @@ export function OverviewPage() {
 
       <ConfirmDialog
         open={confirmStop}
-        title="停止内核"
-        message="停止后代理端口将不再监听，所有客户端会立即断开。配置和订阅不会丢失，可以随时重新启动。确定停止吗？"
-        confirmText="停止"
+        title={t('core.stopConfirmTitle')}
+        message={t('core.stopConfirmMessage')}
+        confirmText={t('core.stop')}
         danger
         pending={coreBusy}
         onClose={() => { if (!coreBusy) setConfirmStop(false); }}

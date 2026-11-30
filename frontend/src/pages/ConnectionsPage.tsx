@@ -9,6 +9,7 @@ import { formatBytes, formatDate, formatDuration } from '../lib/format';
 import { Badge, Button, Card, ConfirmDialog, CopyButton, EmptyState, Modal, SearchInput, Skeleton } from '../components/ui';
 import { cn } from '../lib/cn';
 import type { Connection, ConnectionHistory, ConnectionsData } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 function durationOf(start: string, now: number): number {
   const value = new Date(start).getTime();
@@ -25,6 +26,7 @@ function networkTone(network: string): 'info' | 'accent' | 'neutral' {
 export function ConnectionsPage() {
   const { status, refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const connections = usePolling<ConnectionsData>(() => api.get('connections'), 1500);
   const now = useNow(1000);
   const [query, setQuery] = useState('');
@@ -57,7 +59,7 @@ export function ConnectionsPage() {
       await api.delete(`connections/${encodeURIComponent(connection.id)}`);
       await connections.refresh();
     } catch (error) {
-      toast(error instanceof Error ? error.message : '关闭连接失败', 'error');
+      toast(error instanceof Error ? error.message : t('connections.closeFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -69,9 +71,9 @@ export function ConnectionsPage() {
       await api.delete('connections');
       await connections.refresh();
       setConfirmAll(false);
-      toast('已关闭全部连接', 'success');
+      toast(t('connections.closedAll'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '操作失败', 'error');
+      toast(error instanceof Error ? error.message : t('connections.actionFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -82,33 +84,33 @@ export function ConnectionsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center gap-2.5">
-        <SearchInput value={query} onChange={setQuery} placeholder="搜索域名、IP、规则或代理链" className="w-full sm:w-[340px]" />
+        <SearchInput value={query} onChange={setQuery} placeholder={t('connections.searchPlaceholder')} className="w-full sm:w-[340px]" />
         <div className="ml-auto flex items-center gap-2">
           <span className="hidden items-center gap-1.5 text-[11px] text-muted md:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-accent" />
-            实时刷新 · 1.5s
+            {t('connections.liveRefresh')}
           </span>
-          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>刷新</Button>
-          <Button variant="danger" size="sm" icon={<XCircle className="h-3.5 w-3.5" />} disabled={!filtered.length || busy !== null} onClick={() => setConfirmAll(true)}>全部关闭</Button>
+          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>{t('common.refresh')}</Button>
+          <Button variant="danger" size="sm" icon={<XCircle className="h-3.5 w-3.5" />} disabled={!filtered.length || busy !== null} onClick={() => setConfirmAll(true)}>{t('connections.closeAll')}</Button>
         </div>
       </div>
 
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">活动连接</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{connections.data?.connections.length ?? 0}</div></Card>
-        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">下载总量</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{formatBytes(connections.data?.downloadTotal ?? 0)}</div></Card>
-        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">上传总量</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{formatBytes(connections.data?.uploadTotal ?? 0)}</div></Card>
-        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">筛选结果</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{filtered.length}</div></Card>
+        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">{t('connections.active')}</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{connections.data?.connections.length ?? 0}</div></Card>
+        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">{t('connections.downloadTotal')}</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{formatBytes(connections.data?.downloadTotal ?? 0)}</div></Card>
+        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">{t('connections.uploadTotal')}</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{formatBytes(connections.data?.uploadTotal ?? 0)}</div></Card>
+        <Card className="!p-4"><div className="text-[11px] uppercase tracking-[0.14em] text-muted">{t('connections.filtered')}</div><div className="mt-1.5 text-xl font-semibold text-ink tabular">{filtered.length}</div></Card>
       </div>
 
       {!running ? (
-        <div className="rounded-xl border border-danger/15 bg-danger/6 px-4 py-3 text-xs text-danger">mihomo 当前未运行，无法读取连接。{status?.core.lastError ? <span className="ml-1 opacity-80">{status.core.lastError}</span> : null}<button type="button" onClick={() => { void refreshStatus(); }} className="ml-2 underline">刷新状态</button></div>
+        <div className="rounded-xl border border-danger/15 bg-danger/6 px-4 py-3 text-xs text-danger">{t('connections.coreNotRunning')}{status?.core.lastError ? <span className="ml-1 opacity-80">{status.core.lastError}</span> : null}<button type="button" onClick={() => { void refreshStatus(); }} className="ml-2 underline">{t('common.refresh')}</button></div>
       ) : null}
 
       <Card>
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><History className="h-4 w-4 text-accent" />历史连接</h3>
-            <p className="mt-0.5 text-[12px] text-muted">仅记录本次应用运行期间关闭的连接</p>
+            <h3 className="flex items-center gap-2 text-sm font-semibold text-ink"><History className="h-4 w-4 text-accent" />{t('connections.historyTitle')}</h3>
+            <p className="mt-0.5 text-[12px] text-muted">{t('connections.historyDesc')}</p>
           </div>
           <div className="flex flex-wrap items-center gap-2">
             <select
@@ -116,11 +118,11 @@ export function ConnectionsPage() {
               onChange={(event) => setHistoryBy(event.target.value)}
               className="focus-ring h-8 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink"
             >
-              <option value="sourceIP">按来源 IP</option>
-              <option value="destination">按目标</option>
-              <option value="process">按进程</option>
-              <option value="outbound">按出站</option>
-              <option value="rule">按规则</option>
+              <option value="sourceIP">{t('connections.bySource')}</option>
+              <option value="destination">{t('connections.byTarget')}</option>
+              <option value="process">{t('connections.byProcess')}</option>
+              <option value="outbound">{t('connections.byOutbound')}</option>
+              <option value="rule">{t('connections.byRule')}</option>
             </select>
             <Button
               variant="ghost"
@@ -130,28 +132,28 @@ export function ConnectionsPage() {
                 try {
                   await api.delete('connections/history');
                   await history.refresh();
-                  toast('历史连接已清空', 'success');
+                  toast(t('connections.historyCleared'), 'success');
                 } catch (error) {
-                  toast(error instanceof Error ? error.message : '清空失败', 'error');
+                  toast(error instanceof Error ? error.message : t('connections.clearFailed'), 'error');
                 }
               }}
             >
-              清空
+              {t('connections.clear')}
             </Button>
           </div>
         </div>
         {history.data && history.data.items.length > 0 ? (
           <>
             <div className="mt-3 grid grid-cols-3 gap-3 rounded-lg border border-line/6 bg-surface2/30 p-3 text-[11px]">
-              <div><span className="text-muted">条目</span><div className="mt-1 text-sm text-ink">{history.data.items.length}</div></div>
-              <div><span className="text-muted">下载</span><div className="mt-1 text-sm text-ink">{formatBytes(history.data.totals.download)}</div></div>
-              <div><span className="text-muted">上传</span><div className="mt-1 text-sm text-ink">{formatBytes(history.data.totals.upload)}</div></div>
+              <div><span className="text-muted">{t('connections.colItem')}</span><div className="mt-1 text-sm text-ink">{history.data.items.length}</div></div>
+              <div><span className="text-muted">{t('connections.colDownload')}</span><div className="mt-1 text-sm text-ink">{formatBytes(history.data.totals.download)}</div></div>
+              <div><span className="text-muted">{t('connections.colUpload')}</span><div className="mt-1 text-sm text-ink">{formatBytes(history.data.totals.upload)}</div></div>
             </div>
             <div className="mt-3 divide-y divide-line/5">
               {history.data.items.slice(0, 50).map((item) => (
                 <div key={item.key} className="flex items-center gap-3 py-2">
                   <div className="min-w-0 flex-1 truncate text-[11px] text-ink" title={item.key}>{item.key}</div>
-                  <span className="shrink-0 text-[10px] text-muted/60">{item.count} 次</span>
+                  <span className="shrink-0 text-[10px] text-muted/60">{t('connections.timesCount', { count: item.count })}</span>
                   <span className="shrink-0 text-[10px] text-muted/60">↓{formatBytes(item.download)}</span>
                   <span className="shrink-0 text-[10px] text-muted/60">↑{formatBytes(item.upload)}</span>
                 </div>
@@ -169,8 +171,8 @@ export function ConnectionsPage() {
         ) : filtered.length === 0 ? (
           <EmptyState
             icon={query ? <SearchX className="h-5 w-5" /> : <Cable className="h-5 w-5" />}
-            title={query ? '没有匹配的连接' : '当前没有活动连接'}
-            description={query ? `没有找到包含 “${query}” 的连接。` : '浏览网页或使用代理后，连接会实时出现在这里。'}
+            title={query ? t('connections.noMatch') : t('connections.noActive')}
+            description={query ? t('connections.noMatchHint', { query }) : t('connections.noActiveHint')}
             action={query ? <Button variant="secondary" size="sm" onClick={() => setQuery('')}>清除搜索</Button> : undefined}
           />
         ) : (
@@ -179,12 +181,12 @@ export function ConnectionsPage() {
               <table className="w-full min-w-[900px] border-collapse text-left">
                 <thead>
                   <tr className="border-b border-line/8 text-[10px] uppercase tracking-[0.14em] text-muted/70">
-                    <th className="px-4 py-2.5 font-medium">目标</th>
-                    <th className="px-3 py-2.5 font-medium">网络 / 进程</th>
-                    <th className="px-3 py-2.5 font-medium">代理链</th>
-                    <th className="px-3 py-2.5 font-medium">规则</th>
-                    <th className="px-3 py-2.5 text-right font-medium">流量</th>
-                    <th className="px-3 py-2.5 text-right font-medium">时长</th>
+                    <th className="px-4 py-2.5 font-medium">{t('connections.target')}</th>
+                    <th className="px-3 py-2.5 font-medium">{t('connections.networkProcess')}</th>
+                    <th className="px-3 py-2.5 font-medium">{t('connections.chain')}</th>
+                    <th className="px-3 py-2.5 font-medium">{t('connections.rule')}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t('connections.traffic')}</th>
+                    <th className="px-3 py-2.5 text-right font-medium">{t('connections.duration')}</th>
                     <th className="w-10 px-2 py-2.5" />
                   </tr>
                 </thead>
@@ -226,7 +228,7 @@ export function ConnectionsPage() {
                             type="button"
                             onClick={(event) => { event.stopPropagation(); setDetail(connection); }}
                             className="flex h-6 w-6 items-center justify-center rounded text-muted/40 opacity-0 transition hover:bg-surface3 hover:text-ink group-hover:opacity-100"
-                            title="连接详情"
+                            title={t('connections.detail')}
                           >
                             <Eye className="h-3.5 w-3.5" />
                           </button>
@@ -235,7 +237,7 @@ export function ConnectionsPage() {
                             onClick={(event) => { event.stopPropagation(); void closeOne(connection); }}
                             disabled={busy !== null}
                             className="flex h-6 w-6 items-center justify-center rounded text-muted/40 opacity-0 transition hover:bg-danger/10 hover:text-danger disabled:opacity-20 group-hover:opacity-100"
-                            title="关闭连接"
+                            title={t('connections.closeConnection')}
                           >
                             <X className="h-3.5 w-3.5" />
                           </button>
@@ -256,7 +258,7 @@ export function ConnectionsPage() {
                       <div className="mono mt-0.5 truncate text-[10px] text-muted/60">{connection.destinationIP}:{connection.destinationPort}</div>
                     </div>
                     <Badge tone={networkTone(connection.network)}>{connection.network || '—'}</Badge>
-                    <button type="button" onClick={(event) => { event.stopPropagation(); void closeOne(connection); }} disabled={busy !== null} className="p-1 text-muted/50 hover:text-danger" aria-label="关闭连接"><X className="h-3.5 w-3.5" /></button>
+                    <button type="button" onClick={(event) => { event.stopPropagation(); void closeOne(connection); }} disabled={busy !== null} className="p-1 text-muted/50 hover:text-danger" aria-label={t('connections.closeConnection')}><X className="h-3.5 w-3.5" /></button>
                   </div>
                   <div className="mt-2 flex flex-wrap items-center gap-1">
                     {connection.chains.map((chain, index) => <span key={`${chain}-${index}`} className="rounded border border-line/8 bg-surface3 px-1 py-0.5 text-[10px] text-muted">{chain}</span>)}
@@ -284,8 +286,8 @@ export function ConnectionsPage() {
       <Modal
         open={Boolean(detail)}
         onClose={() => setDetail(null)}
-        title="连接详情"
-        description={detail ? `${detail.host || detail.destinationIP || '未知目标'} · ${formatDuration(durationOf(detail.start, now))}` : undefined}
+        title={t('connections.detail')}
+        description={detail ? `${detail.host || detail.destinationIP || t('connections.unknownTarget')} · ${formatDuration(durationOf(detail.start, now))}` : undefined}
         size="md"
         footer={detail ? (
           <>
@@ -298,12 +300,12 @@ export function ConnectionsPage() {
           <div className="space-y-3">
             <div className="grid grid-cols-2 gap-3">
               {[
-                { label: '目标域名', value: detail.host || '—' },
-                { label: '目标地址', value: `${detail.destinationIP || '—'}:${detail.destinationPort || '—'}` },
-                { label: '来源地址', value: detail.sourceIP || '—' },
-                { label: '网络 / 类型', value: `${detail.network || '—'} / ${detail.type || '—'}` },
-                { label: '进程', value: detail.process || '—' },
-                { label: '开始时间', value: formatDate(detail.start) },
+                { label: t('connections.targetHost'), value: detail.host || '—' },
+                { label: t('connections.targetIp'), value: `${detail.destinationIP || '—'}:${detail.destinationPort || '—'}` },
+                { label: t('connections.sourceIp'), value: detail.sourceIP || '—' },
+                { label: t('connections.networkType'), value: `${detail.network || '—'} / ${detail.type || '—'}` },
+                { label: t('connections.process'), value: detail.process || '—' },
+                { label: t('connections.startTime'), value: formatDate(detail.start) },
               ].map((item) => (
                 <div key={item.label} className="rounded-lg border border-line/8 bg-surface2/40 px-3 py-2">
                   <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{item.label}</div>
@@ -317,12 +319,12 @@ export function ConnectionsPage() {
                 <div className="mt-1 text-[12px] text-ink/90">↑ {formatBytes(detail.upload)} · ↓ {formatBytes(detail.download)}</div>
               </div>
               <div className="rounded-lg border border-line/8 bg-surface2/40 px-3 py-2">
-                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">代理链</div>
+                <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('connections.chain')}</div>
                 <div className="mt-1 flex flex-wrap gap-1">{detail.chains.map((chain, index) => <span key={`${chain}-${index}`} className="rounded border border-line/8 bg-surface3 px-1 py-0.5 text-[10px] text-ink/80">{chain}</span>)}</div>
               </div>
             </div>
             <div className="rounded-lg border border-line/8 bg-surface2/40 px-3 py-2">
-              <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">规则</div>
+              <div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('connections.rule')}</div>
               <div className="mt-1 text-[12px] text-ink/90">{detail.rule || '—'}{detail.rulePayload ? ` · ${detail.rulePayload}` : ''}</div>
             </div>
             <div className="flex items-center justify-between rounded-lg border border-line/8 bg-surface2/40 px-3 py-2">
@@ -338,9 +340,9 @@ export function ConnectionsPage() {
 
       <ConfirmDialog
         open={confirmAll}
-        title="关闭全部连接"
-        message="这会断开当前所有活动连接，正在进行的下载或上传可能中断。确定继续吗？"
-        confirmText="全部关闭"
+        title={t('connections.closeAll')}
+        message={t('connections.closeAllMessage')}
+        confirmText={t('connections.closeAllConfirm')}
         danger
         pending={busy === '__all__'}
         onClose={() => { if (busy !== '__all__') setConfirmAll(false); }}

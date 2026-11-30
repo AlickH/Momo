@@ -2,6 +2,7 @@ import { createContext, useCallback, useContext, useEffect, useMemo, useState, t
 import { api, ApiError } from '../lib/api';
 import { usePolling } from '../hooks/usePolling';
 import { useToast } from './ToastContext';
+import { tGlobal } from '../lib/i18n';
 import { hostApp } from '../lib/host';
 import type { Me, Mode, Status, Traffic } from '../types';
 
@@ -186,9 +187,9 @@ export function AppProvider({ children }: { children: ReactNode }) {
     try {
       await api.post('core/mode', { mode });
       await Promise.all([statusPoll.refresh(), refreshTraffic()]);
-      toast('模式已切换', 'success');
+      toast(tGlobal('errors.modeSwitched'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '切换模式失败', 'error');
+      toast(error instanceof Error ? error.message : tGlobal('errors.modeSwitchFailed'), 'error');
       throw error;
     } finally {
       setModePending(null);

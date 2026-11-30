@@ -1,5 +1,5 @@
 import { createContext, useCallback, useContext, useEffect, useMemo, useState, type ReactNode } from 'react';
-import { readLocaleMode, resolveLocale, translate, writeLocaleMode, type Locale } from '../lib/i18n';
+import { readLocaleMode, resolveLocale, setActiveLocale, translate, writeLocaleMode, type Locale } from '../lib/i18n';
 
 interface I18nValue {
   mode: Locale;
@@ -23,6 +23,7 @@ export function I18nProvider({ children }: { children: ReactNode }) {
   }, [mode]);
 
   useEffect(() => {
+    setActiveLocale(locale);
     document.documentElement.lang = locale === 'zh' ? 'zh-CN' : 'en';
   }, [locale]);
 

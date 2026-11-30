@@ -10,6 +10,7 @@ import { usePolling } from '../hooks/usePolling';
 import { api } from '../lib/api';
 import { buildTopologyData } from '../lib/topology';
 import { Badge, Button, Card, EmptyState } from '../components/ui';
+import { useI18n } from '../context/I18nContext';
 import type { ConnectionsData } from '../types';
 
 echarts.use([SankeyChart, TooltipComponent, CanvasRenderer]);
@@ -22,6 +23,7 @@ function cssColor(name: string): string {
 
 export function TopologyPage() {
   const { theme } = useApp();
+  const { t } = useI18n();
   const connections = usePolling<ConnectionsData>(() => api.get('connections'), 2000);
   const [expanded, setExpanded] = useState(false);
   const [paused, setPaused] = useState(false);
@@ -32,7 +34,7 @@ export function TopologyPage() {
 
   const items = connections.data?.connections ?? [];
   const topology = useMemo(() => buildTopologyData(items.map((item) => ({
-    source: item.sourceIP || '未知',
+    source: item.sourceIP || t('topology.unknown'),
     rule: item.rule || 'Match',
     chains: item.chains,
   }))), [items]);
@@ -46,11 +48,11 @@ export function TopologyPage() {
       textStyle: { color: cssColor('--ink'), fontSize: 11 },
       formatter: (params: unknown) => {
         const data = params as { dataType?: string; data?: { name?: string; nodeType?: string; originalValue?: number; source?: number; target?: number } };
-        if (data.dataType === 'node') return `${data.data?.name ?? ''}<br/>类型：${data.data?.nodeType ?? '未知'}`;
+        if (data.dataType === 'node') return `${data.data?.name ?? ''}<br/>${t('topology.typeOf', { type: data.data?.nodeType ?? t('topology.unknown') })}`;
         if (data.dataType === 'edge') {
           const source = topology.nodes.find((node) => node.id === data.data?.source);
           const target = topology.nodes.find((node) => node.id === data.data?.target);
-          return `${source?.name ?? ''} → ${target?.name ?? ''}<br/>连接数：${data.data?.originalValue ?? 0}`;
+          return `${source?.name ?? ''} → ${target?.name ?? ''}<br/>${t('topology.connections', { count: data.data?.originalValue ?? 0 })}`;
         }
         return '';
       },
@@ -94,12 +96,12 @@ export function TopologyPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted">来源 IP → 规则匹配 → 代理链入口 → 代理链出口，2 秒刷新</p>
+        <p className="text-[12px] text-muted">{t('topology.subtitle')}</p>
         <div className="flex items-center gap-2">
-          <Badge tone="info">{items.length} 活动连接</Badge>
-          <Button variant="ghost" size="sm" icon={paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />} onClick={() => setPaused((value) => !value)}>{paused ? '继续' : '暂停'}</Button>
-          <Button variant="ghost" size="sm" icon={expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />} onClick={() => setExpanded((value) => !value)}>{expanded ? '退出全屏' : '全屏'}</Button>
-          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>刷新</Button>
+          <Badge tone="info">{t('topology.connectionCount', { count: items.length })}</Badge>
+          <Button variant="ghost" size="sm" icon={paused ? <Play className="h-3.5 w-3.5" /> : <Pause className="h-3.5 w-3.5" />} onClick={() => setPaused((value) => !value)}>{paused ? t('topology.resume') : t('topology.pause')}</Button>
+          <Button variant="ghost" size="sm" icon={expanded ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />} onClick={() => setExpanded((value) => !value)}>{expanded ? t('topology.exitFullscreen') : t('topology.fullscreen')}</Button>
+          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={connections.refreshing} onClick={() => { void connections.refresh(); }}>{t('common.refresh')}</Button>
         </div>
       </div>
 
@@ -110,7 +112,7 @@ export function TopologyPage() {
       </div>
       {items.length === 0 ? (
         <Card>
-          <EmptyState icon={<Network className="h-5 w-5" />} title="当前没有活动连接" description="产生代理流量后，这里会显示来源、规则和代理链的流量拓扑。" />
+          <EmptyState icon={<Network className="h-5 w-5" />} title={t('topology.emptyTitle')} description={t('topology.emptyDesc')} />
         </Card>
       ) : null}
     </div>

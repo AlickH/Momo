@@ -4,6 +4,7 @@ import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import { CSS2DObject, CSS2DRenderer } from 'three/addons/renderers/CSS2DRenderer.js';
 import earthDay from '../assets/earth/earth-day.webp';
 import earthNight from '../assets/earth/earth-night.webp';
+import { useI18n } from '../context/I18nContext';
 
 export interface GlobeMarker {
   lat: number;
@@ -29,6 +30,7 @@ function toVector(lat: number, lon: number, radius = RADIUS): THREE.Vector3 {
 }
 
 export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: GlobeMarker | null }) {
+  const { t } = useI18n();
   const containerRef = useRef<HTMLDivElement>(null);
   const hoverRef = useRef<{ x: number; y: number; marker: GlobeMarker } | null>(null);
   const hideTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -231,7 +233,7 @@ export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: G
 
   return (
     <div ref={containerRef} className="relative h-[520px] w-full overflow-hidden rounded-xl bg-black">
-      <div className="pointer-events-none absolute right-2 bottom-2 z-10 text-[9px] text-white/35">拖动旋转 · 滚轮缩放</div>
+      <div className="pointer-events-none absolute right-2 bottom-2 z-10 text-[9px] text-white/35">{t('map.dragRotate')}</div>
       {hover ? (
         <div
           className="fixed z-[80] w-[280px] rounded-lg border border-white/10 bg-black/85 px-2.5 py-2 text-[10px] text-white/90 shadow-xl backdrop-blur"
@@ -240,7 +242,7 @@ export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: G
           onPointerLeave={hideSoon}
         >
           <div className="font-medium">{hover.marker.city || hover.marker.country}</div>
-          <div className="mt-0.5 text-white/55">{hover.marker.countryCode} · {hover.marker.count} 节点</div>
+          <div className="mt-0.5 text-white/55">{hover.marker.countryCode} · {t('map.nodeCount', { count: hover.marker.count })}</div>
           <div className="mt-1 max-h-[50vh] overflow-y-auto pr-1 text-white/75">
             {hover.marker.nodes?.length ? hover.marker.nodes.map((name, index) => (
               <div key={`${name}-${index}`} className="truncate" title={name}>{name}</div>

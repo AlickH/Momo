@@ -3,10 +3,10 @@ import en from './locales/en';
 
 export type Locale = 'zh' | 'en' | 'auto';
 
-export const LOCALES: Array<{ value: Locale; label: string }> = [
-  { value: 'auto', label: '跟随系统' },
-  { value: 'zh', label: '简体中文' },
-  { value: 'en', label: 'English' },
+export const LOCALES: Array<{ value: Locale; labelKey: string }> = [
+  { value: 'auto', labelKey: 'locale.auto' },
+  { value: 'zh', labelKey: 'locale.zh' },
+  { value: 'en', labelKey: 'locale.en' },
 ];
 
 const DICTS: Record<'zh' | 'en', Dict> = { zh, en };
@@ -30,6 +30,16 @@ export function writeLocaleMode(mode: Locale): void {
 
 export function resolveLocale(mode: Locale): 'zh' | 'en' {
   return mode === 'auto' ? detectLocale() : mode;
+}
+
+let activeLocale: 'zh' | 'en' = 'zh';
+
+export function setActiveLocale(locale: 'zh' | 'en'): void {
+  activeLocale = locale;
+}
+
+export function tGlobal(key: string, vars?: Record<string, string | number>): string {
+  return translate(activeLocale, key, vars);
 }
 
 export function translate(locale: 'zh' | 'en', key: string, vars?: Record<string, string | number>): string {

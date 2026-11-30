@@ -42,12 +42,12 @@ import { useNow } from '../hooks/useNow';
 import { usePolling } from '../hooks/usePolling';
 import type { DdnsStatus, LogLevel, Mode, PortForward, Settings } from '../types';
 
-const LOG_LEVELS: { value: LogLevel; label: string }[] = [
-  { value: 'debug', label: '调试' },
-  { value: 'info', label: '信息' },
-  { value: 'warning', label: '警告' },
-  { value: 'error', label: '错误' },
-  { value: 'silent', label: '静默' },
+const LOG_LEVELS: { value: LogLevel; labelKey: string }[] = [
+  { value: 'debug', labelKey: 'settings.logDebug' },
+  { value: 'info', labelKey: 'settings.logInfo' },
+  { value: 'warning', labelKey: 'settings.logWarning' },
+  { value: 'error', labelKey: 'settings.logError' },
+  { value: 'silent', labelKey: 'settings.logSilent' },
 ];
 
 function SettingRow({ title, description, children }: { title: string; description: string; children: React.ReactNode }) {
@@ -65,7 +65,7 @@ function SettingRow({ title, description, children }: { title: string; descripti
 export function SettingsPage() {
   const { status, refreshStatus, traffic, themeMode, setThemeMode } = useApp();
   const { toast } = useToast();
-  const { t, mode: localeMode, setMode: setLocaleMode } = useI18n();
+  const { t, locale, mode: localeMode, setMode: setLocaleMode } = useI18n();
   const now = useNow(1000);
   const saved = status!.settings;
   const [form, setForm] = useState<Settings>(saved);
@@ -98,9 +98,9 @@ export function SettingsPage() {
     try {
       const info = await api.get<typeof updateInfo>('update/check', { timeoutMs: 60000 });
       setUpdateInfo(info);
-      toast(info?.hasUpdate ? `发现新版本 ${info.latestVersion}` : '已是最新版本', info?.hasUpdate ? 'info' : 'success');
+      toast(info?.hasUpdate ? t('settings.updateFound', { version: info.latestVersion }) : t('settings.updateLatest'), info?.hasUpdate ? 'info' : 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '检查更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.updateCheckFailed'), 'error');
     } finally {
       setUpdateChecking(false);
     }
@@ -111,9 +111,9 @@ export function SettingsPage() {
     try {
       const state = await api.post<typeof updateState>('update/start', undefined, { timeoutMs: 30000 });
       setUpdateState(state);
-      toast('已开始下载更新', 'info');
+      toast(t('settings.updateStarted'), 'info');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '启动更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.updateStartFailed'), 'error');
     } finally {
       setUpdateStarting(false);
     }
@@ -146,7 +146,7 @@ export function SettingsPage() {
 
   const save = async () => {
     if (!Number.isInteger(form.mixedPort) || form.mixedPort < 1024 || form.mixedPort > 65535) {
-      toast('代理端口必须是 1024 到 65535 之间的整数', 'error');
+      toast(t('settings.proxyPortInvalid'), 'error');
       return;
     }
     setSaving(true);
@@ -154,9 +154,9 @@ export function SettingsPage() {
       const result = await api.patch<{ settings: Settings }>('settings', form, { timeoutMs: 90000 });
       setForm(result.settings);
       await refreshStatus();
-      toast('设置已保存，内核已重启', 'success');
+      toast(t('settings.saved'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '保存设置失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.saveFailed'), 'error');
     } finally {
       setSaving(false);
     }
@@ -167,9 +167,9 @@ export function SettingsPage() {
     try {
       await api.post('core/start', undefined, { timeoutMs: 90000 });
       await refreshStatus();
-      toast('mihomo 内核已启动', 'success');
+      toast(t('settings.coreStarted'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '启动失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.startFailed'), 'error');
     } finally {
       setStarting(false);
     }
@@ -181,9 +181,9 @@ export function SettingsPage() {
       await api.post('core/stop', undefined, { timeoutMs: 60000 });
       await refreshStatus();
       setConfirmStop(false);
-      toast('mihomo 内核已停止', 'success');
+      toast(t('settings.coreStopped'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '停止失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.stopFailed'), 'error');
     } finally {
       setStopping(false);
     }
@@ -195,9 +195,9 @@ export function SettingsPage() {
       await api.post('core/restart', undefined, { timeoutMs: 90000 });
       await refreshStatus();
       setConfirmRestart(false);
-      toast('内核已重启', 'success');
+      toast(t('settings.coreRestarted'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '重启失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.restartFailed'), 'error');
     } finally {
       setRestarting(false);
     }
@@ -208,9 +208,9 @@ export function SettingsPage() {
     try {
       await api.post('core/reload', undefined, { timeoutMs: 90000 });
       await refreshStatus();
-      toast('配置已热重载', 'success');
+      toast(t('settings.reloaded'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '重载失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.reloadFailed'), 'error');
     } finally {
       setReloading(false);
     }
@@ -228,9 +228,9 @@ export function SettingsPage() {
       link.download = `momo-backup-${new Date().toISOString().slice(0, 19).replace(/[:T]/g, '-')}.json`;
       link.click();
       setTimeout(() => URL.revokeObjectURL(link.href), 2000);
-      toast('备份已下载', 'success');
+      toast(t('settings.backupDownloaded'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '备份失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.backupFailed'), 'error');
     } finally {
       setBackupBusy(false);
     }
@@ -244,15 +244,15 @@ export function SettingsPage() {
       const file = input.files?.[0];
       if (!file) return;
       if (file.size > 10 * 1024 * 1024) {
-        toast('备份文件不能超过 10 MB', 'error');
+        toast(t('settings.backupTooLarge'), 'error');
         return;
       }
       try {
         const parsed = JSON.parse(await file.text()) as Record<string, unknown>;
-        if (parsed.format !== 'momo-backup') throw new Error('不是 Momo 备份文件');
+        if (parsed.format !== 'momo-backup') throw new Error(t('settings.backupInvalid'));
         setPendingRestore(parsed);
       } catch (error) {
-        toast(error instanceof Error ? error.message : '读取备份失败', 'error');
+        toast(error instanceof Error ? error.message : t('settings.readBackupFailed'), 'error');
       }
     };
     input.click();
@@ -267,9 +267,9 @@ export function SettingsPage() {
       const result = await api.get<{ settings: Settings }>('settings');
       setForm(result.settings);
       await refreshStatus();
-      toast('备份已恢复，配置已应用', 'success');
+      toast(t('settings.backupRestored'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '恢复失败', 'error');
+      toast(error instanceof Error ? error.message : t('settings.restoreFailed'), 'error');
     } finally {
       setRestoreBusy(false);
     }
@@ -278,10 +278,10 @@ export function SettingsPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted">修改后保存，mihomo 内核会重启生效。</p>
+        <p className="text-[12px] text-muted">{t('settings.saveHint')}</p>
         <div className="flex items-center gap-2">
-          {dirty ? <Badge tone="warning">有未保存的修改</Badge> : null}
-          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!dirty} onClick={() => { void save(); }}>保存设置</Button>
+          {dirty ? <Badge tone="warning">{t('settings.unsaved')}</Badge> : null}
+          <Button variant="primary" size="sm" icon={<Save className="h-3.5 w-3.5" />} loading={saving} disabled={!dirty} onClick={() => { void save(); }}>{t('settings.saveSettings')}</Button>
         </div>
       </div>
 
@@ -290,10 +290,10 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Gauge className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">代理入口</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.proxyTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="混合代理端口" description="HTTP 和 SOCKS5 共用端口，局域网客户端填写 NAS IP 与该端口。保存后内核会重启。">
+              <SettingRow title={t('settings.mixedPort')} description={t('settings.mixedPortDesc')}>
                 <input
                   type="number"
                   min={1024}
@@ -303,36 +303,36 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                 />
               </SettingRow>
-              <SettingRow title="允许局域网连接" description="关闭后只有 NAS 本机可以连接代理端口。">
-                <Switch checked={form.allowLan} onChange={(value) => setForm((prev) => ({ ...prev, allowLan: value }))} label="允许局域网连接" />
+              <SettingRow title={t('settings.allowLan')} description={t('settings.allowLanDesc')}>
+                <Switch checked={form.allowLan} onChange={(value) => setForm((prev) => ({ ...prev, allowLan: value }))} label={t('settings.allowLan')} />
               </SettingRow>
-              <SettingRow title="IPv6" description="允许 mihomo 使用 IPv6 解析和连接。">
+              <SettingRow title="IPv6" description={t('settings.ipv6Desc')}>
                 <Switch checked={form.ipv6} onChange={(value) => setForm((prev) => ({ ...prev, ipv6: value }))} label="IPv6" />
               </SettingRow>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2 rounded-lg border border-line/8 bg-surface2/45 px-3 py-2 text-[11px] text-muted">
               <Wifi className="h-3.5 w-3.5 text-accent" />
-              <span className="truncate">客户端代理地址</span>
+              <span className="truncate">{t('settings.clientAddress')}</span>
               <span className="mono truncate text-ink/80">{clientAddress}</span>
-              <CopyButton text={clientAddress} label="复制" />
+              <CopyButton text={clientAddress} />
             </div>
           </Card>
 
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <ArrowRightLeft className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">端口转发</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.portForwardTitle')}</h3>
             </div>
             <div className="pt-3">
-              <p className="text-[11px] leading-relaxed text-muted">把发往 NAS 端口的 TCP/UDP 流量 DNAT 到内网 IP。需要 fnOS 防火墙放行对应端口；规则会写入独立的 <code className="mono text-ink">momo_pf</code> nft 表。</p>
+              <p className="text-[11px] leading-relaxed text-muted">{t('settings.portForwardDesc')}</p>
               <div className="mt-3 space-y-2">
-                {form.portForwards.length === 0 ? <p className="rounded-lg border border-dashed border-line/10 px-3 py-3 text-center text-[11px] text-muted">还没有端口转发</p> : null}
+                {form.portForwards.length === 0 ? <p className="rounded-lg border border-dashed border-line/10 px-3 py-3 text-center text-[11px] text-muted">{t('settings.noPortForwards')}</p> : null}
                 {form.portForwards.map((item: PortForward) => (
                   <div key={item.id} className="flex flex-wrap items-center gap-2 rounded-lg border border-line/8 px-2.5 py-2 text-[11px]">
                     <input
                       value={item.name}
                       onChange={(event) => setForm((prev) => ({ ...prev, portForwards: prev.portForwards.map((row) => row.id === item.id ? { ...row, name: event.target.value } : row) }))}
-                      placeholder="备注"
+                      placeholder={t('settings.note')}
                       className="focus-ring h-7 w-20 rounded-md border border-line/10 bg-surface2 px-1.5 text-[10px] text-ink"
                     />
                     <select
@@ -366,21 +366,21 @@ export function SettingsPage() {
                         checked={item.enabled}
                         onChange={(event) => setForm((prev) => ({ ...prev, portForwards: prev.portForwards.map((row) => row.id === item.id ? { ...row, enabled: event.target.checked } : row) }))}
                         className="h-3 w-3 accent-[rgb(var(--accent))]"
-                      />启用
+                      />{t('common.enable')}
                     </label>
                     <button type="button" onClick={() => setForm((prev) => ({ ...prev, portForwards: prev.portForwards.filter((row) => row.id !== item.id) }))} className="ml-auto text-muted hover:text-danger"><Trash2 className="h-3.5 w-3.5" /></button>
                   </div>
                 ))}
               </div>
               <div className="mt-3 flex flex-wrap items-center gap-2">
-                <input value={pfName} onChange={(event) => setPfName(event.target.value)} placeholder="备注" className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
+                <input value={pfName} onChange={(event) => setPfName(event.target.value)} placeholder={t('settings.note')} className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
                 <select value={pfProtocol} onChange={(event) => setPfProtocol(event.target.value as 'tcp' | 'udp')} className="focus-ring h-8 rounded-lg border border-line/10 bg-surface2 px-1.5 text-[11px] text-ink">
                   <option value="tcp">TCP</option><option value="udp">UDP</option>
                 </select>
-                <input value={pfListen} onChange={(event) => setPfListen(event.target.value)} placeholder="监听端口" className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
+                <input value={pfListen} onChange={(event) => setPfListen(event.target.value)} placeholder={t('settings.listenPort')} className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
                 <span className="text-muted">→</span>
-                <input value={pfTarget} onChange={(event) => setPfTarget(event.target.value)} placeholder="内网 IP" className="focus-ring h-8 w-32 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
-                <input value={pfTargetPort} onChange={(event) => setPfTargetPort(event.target.value)} placeholder="目标端口" className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
+                <input value={pfTarget} onChange={(event) => setPfTarget(event.target.value)} placeholder={t('settings.targetIp')} className="focus-ring h-8 w-32 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
+                <input value={pfTargetPort} onChange={(event) => setPfTargetPort(event.target.value)} placeholder={t('settings.targetPort')} className="focus-ring h-8 w-20 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink" />
                 <Button
                   variant="secondary"
                   size="sm"
@@ -389,13 +389,13 @@ export function SettingsPage() {
                     const listenPort = Number(pfListen);
                     const targetPort = Number(pfTargetPort);
                     if (!pfListen || !pfTarget || !pfTargetPort || listenPort < 1 || targetPort < 1) {
-                      toast('请填写监听端口、目标 IP 和目标端口', 'error');
+                      toast(t('settings.portForwardInvalid'), 'error');
                       return;
                     }
                     setForm((prev) => ({ ...prev, portForwards: [...prev.portForwards, { id: crypto.randomUUID(), name: pfName.trim(), protocol: pfProtocol, listenPort, targetHost: pfTarget.trim(), targetPort, enabled: true }] }));
                     setPfName(''); setPfListen(''); setPfTarget(''); setPfTargetPort('');
                   }}
-                >添加</Button>
+                >{t('common.add')}</Button>
               </div>
             </div>
           </Card>
@@ -407,20 +407,20 @@ export function SettingsPage() {
               {ddns.data?.lastIp ? <Badge tone="success">{ddns.data.lastIp}</Badge> : null}
             </div>
             <div className="pt-1">
-              <SettingRow title="启用 DDNS" description="定时把公网 IP 更新到自定义 URL 或 Cloudflare DNS。">
-                <Switch checked={form.ddnsEnabled} onChange={(value) => setForm((prev) => ({ ...prev, ddnsEnabled: value }))} label="启用 DDNS" />
+              <SettingRow title={t('settings.ddnsEnable')} description={t('settings.ddnsEnableDesc')}>
+                <Switch checked={form.ddnsEnabled} onChange={(value) => setForm((prev) => ({ ...prev, ddnsEnabled: value }))} label={t('settings.ddnsEnable')} />
               </SettingRow>
-              <SettingRow title="Provider" description="URL 方式适合支持 {ip} 模板的服务；Cloudflare 需要 Zone 和 API Token。">
+              <SettingRow title="Provider" description={t('settings.ddnsProviderDesc')}>
                 <select
                   value={form.ddnsProvider}
                   onChange={(event) => setForm((prev) => ({ ...prev, ddnsProvider: event.target.value as Settings['ddnsProvider'] }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value="url">自定义 URL</option>
+                  <option value="url">{t('settings.customUrl')}</option>
                   <option value="cloudflare">Cloudflare</option>
                 </select>
               </SettingRow>
-              <SettingRow title="记录类型" description="A 对应 IPv4，AAAA 对应 IPv6。">
+              <SettingRow title={t('settings.recordType')} description={t('settings.recordTypeDesc')}>
                 <select
                   value={form.ddnsRecordType}
                   onChange={(event) => setForm((prev) => ({ ...prev, ddnsRecordType: event.target.value as Settings['ddnsRecordType'] }))}
@@ -430,7 +430,7 @@ export function SettingsPage() {
                   <option value="AAAA">AAAA（IPv6）</option>
                 </select>
               </SettingRow>
-              <SettingRow title="更新间隔" description="单位分钟，1 到 1440。">
+              <SettingRow title={t('settings.interval')} description={t('settings.intervalDesc')}>
                 <input
                   type="number"
                   min={1}
@@ -441,7 +441,7 @@ export function SettingsPage() {
                 />
               </SettingRow>
               {form.ddnsProvider === 'url' ? (
-                <SettingRow title="更新 URL" description="必须包含 {ip} 占位符，GET 请求更新。">
+                <SettingRow title={t('settings.ddnsUrl')} description={t('settings.ddnsUrlDesc')}>
                   <input
                     value={form.ddnsUrl}
                     onChange={(event) => setForm((prev) => ({ ...prev, ddnsUrl: event.target.value }))}
@@ -451,7 +451,7 @@ export function SettingsPage() {
                 </SettingRow>
               ) : (
                 <>
-                  <SettingRow title="域名" description="要更新的完整记录名，例如 home.example.com。">
+                  <SettingRow title={t('settings.domain')} description={t('settings.domainDesc')}>
                     <input
                       value={form.ddnsDomain}
                       onChange={(event) => setForm((prev) => ({ ...prev, ddnsDomain: event.target.value }))}
@@ -459,7 +459,7 @@ export function SettingsPage() {
                       className="focus-ring h-9 w-[240px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                     />
                   </SettingRow>
-                  <SettingRow title="Zone" description="根域名，例如 example.com。">
+                  <SettingRow title="Zone" description={t('settings.zoneDesc')}>
                     <input
                       value={form.ddnsZone}
                       onChange={(event) => setForm((prev) => ({ ...prev, ddnsZone: event.target.value }))}
@@ -467,7 +467,7 @@ export function SettingsPage() {
                       className="focus-ring h-9 w-[220px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                     />
                   </SettingRow>
-                  <SettingRow title="API Token" description="Cloudflare Token，需要有 Zone.DNS 编辑权限。">
+                  <SettingRow title="API Token" description={t('settings.cfTokenDesc')}>
                     <input
                       type="password"
                       value={form.ddnsToken}
@@ -487,17 +487,17 @@ export function SettingsPage() {
                     try {
                       const result = await api.post<DdnsStatus>('ddns/update', undefined, { timeoutMs: 60000 });
                       await ddns.refresh();
-                      toast(result.lastError || result.lastMessage || 'DDNS 已更新', result.lastError ? 'error' : 'success');
+                      toast(result.lastError || result.lastMessage || t('settings.ddnsUpdated'), result.lastError ? 'error' : 'success');
                     } catch (error) {
-                      toast(error instanceof Error ? error.message : 'DDNS 更新失败', 'error');
+                      toast(error instanceof Error ? error.message : t('settings.ddnsUpdateFailed'), 'error');
                     } finally {
                       setDdnsBusy(false);
                     }
                   }}
                 >
-                  立即更新
+                  {t('settings.updateNow')}
                 </Button>
-                {ddns.data?.lastUpdatedAt ? <span className="text-[10px] text-muted/60">上次更新 {new Date(ddns.data.lastUpdatedAt).toLocaleString('zh-CN', { hour12: false })}</span> : null}
+                {ddns.data?.lastUpdatedAt ? <span className="text-[10px] text-muted/60">{t('settings.lastUpdated', { time: new Date(ddns.data.lastUpdatedAt).toLocaleString(locale === 'zh' ? 'zh-CN' : 'en-US', { hour12: false }) })}</span> : null}
                 {ddns.data?.lastError ? <span className="text-[10px] text-danger">{ddns.data.lastError}</span> : null}
               </div>
             </div>
@@ -509,14 +509,14 @@ export function SettingsPage() {
               <h3 className="text-sm font-semibold text-ink">Telegram Bot</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="启用 Bot" description="通过 Telegram 查看状态、启停内核、更新订阅。需要 Bot Token 和 Chat ID。">
+              <SettingRow title={t('settings.telegramEnable')} description={t('settings.telegramEnableDesc')}>
                 <Switch
                   checked={form.telegramEnabled}
                   onChange={(value) => setForm((prev) => ({ ...prev, telegramEnabled: value }))}
-                  label="启用 Telegram Bot"
+                  label={t('settings.telegramEnable')}
                 />
               </SettingRow>
-              <SettingRow title="Bot Token" description="从 @BotFather 获取。">
+              <SettingRow title="Bot Token" description={t('settings.botTokenDesc')}>
                 <input
                   type="password"
                   value={form.telegramToken}
@@ -525,16 +525,16 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-[280px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                 />
               </SettingRow>
-              <SettingRow title="Chat ID" description="只接受这个 Chat ID 发来的命令。">
+              <SettingRow title="Chat ID" description={t('settings.chatIdDesc')}>
                 <input
                   value={form.telegramChatId}
                   onChange={(event) => setForm((prev) => ({ ...prev, telegramChatId: event.target.value }))}
-                  placeholder="例如 123456789"
+                  placeholder={t('settings.chatIdPlaceholder')}
                   className="focus-ring h-9 w-[220px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                 />
               </SettingRow>
-              <SettingRow title="异常通知" description="内核进入异常状态时发送消息。">
-                <Switch checked={form.telegramNotify} onChange={(value) => setForm((prev) => ({ ...prev, telegramNotify: value }))} label="异常通知" />
+              <SettingRow title={t('settings.notifyErrors')} description={t('settings.notifyErrorsDesc')}>
+                <Switch checked={form.telegramNotify} onChange={(value) => setForm((prev) => ({ ...prev, telegramNotify: value }))} label={t('settings.notifyErrors')} />
               </SettingRow>
               <div className="mt-2 flex items-center gap-2">
                 <Button
@@ -546,17 +546,17 @@ export function SettingsPage() {
                     setTelegramTesting(true);
                     try {
                       await api.post('telegram/test', undefined, { timeoutMs: 30000 });
-                      toast('测试消息已发送', 'success');
+                      toast(t('settings.testSent'), 'success');
                     } catch (error) {
-                      toast(error instanceof Error ? error.message : '发送测试消息失败', 'error');
+                      toast(error instanceof Error ? error.message : t('settings.testFailed'), 'error');
                     } finally {
                       setTelegramTesting(false);
                     }
                   }}
                 >
-                  发送测试消息
+                  {t('settings.sendTest')}
                 </Button>
-                <span className="text-[10px] text-muted/60">保存后 Bot 才会使用新配置</span>
+                <span className="text-[10px] text-muted/60">{t('settings.botSaveHint')}</span>
               </div>
             </div>
           </Card>
@@ -564,10 +564,10 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Zap className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">测速</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.testTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="测速地址" description="返回 204 的地址。部分节点会拦截 Google，可改成 Cloudflare 或自建地址。">
+              <SettingRow title={t('settings.testUrl')} description={t('settings.testUrlDesc')}>
                 <input
                   value={form.testUrl}
                   onChange={(event) => setForm((prev) => ({ ...prev, testUrl: event.target.value }))}
@@ -575,20 +575,20 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-[280px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                 />
               </SettingRow>
-              <SettingRow title="IP 检测接口" description="概览 IP 检测卡片使用的接口。自动模式会依次尝试多个接口。">
+              <SettingRow title={t('settings.ipCheckApi')} description={t('settings.ipCheckApiDesc')}>
                 <select
                   value={form.ipCheckApi}
                   onChange={(event) => setForm((prev) => ({ ...prev, ipCheckApi: event.target.value as Settings['ipCheckApi'] }))}
                   className="focus-ring h-9 w-[180px] rounded-lg border border-line/10 bg-surface2 px-2 text-xs text-ink"
                 >
-                  <option value="auto">自动</option>
+                  <option value="auto">{t('settings.auto')}</option>
                   <option value="ipip.net">ipip.net</option>
                   <option value="ip.sb">ip.sb</option>
                   <option value="ipwho.is">ipwho.is</option>
                   <option value="ipapi.is">ipapi.is</option>
                 </select>
               </SettingRow>
-              <SettingRow title="测速超时" description="单个节点/策略组的测速超时，单位毫秒。">
+              <SettingRow title={t('settings.testTimeout')} description={t('settings.testTimeoutDesc')}>
                 <input
                   type="number"
                   min={1000}
@@ -605,17 +605,17 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Server className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">外部控制器（zashboard）</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.controllerTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="允许局域网连接" description="把 mihomo 控制器绑定到 0.0.0.0，供 zashboard 等外部面板直接连接。开启后会暴露 Clash API 到局域网。">
+              <SettingRow title={t('settings.controllerLan')} description={t('settings.controllerLanDesc')}>
                 <Switch
                   checked={form.externalController}
                   onChange={(value) => setForm((prev) => ({ ...prev, externalController: value }))}
-                  label="允许局域网连接"
+                  label={t('settings.allowLan')}
                 />
               </SettingRow>
-              <SettingRow title="端口" description="zashboard 使用的控制器端口，修改后内核会重启。">
+              <SettingRow title={t('settings.controllerPort')} description={t('settings.controllerPortDesc')}>
                 <input
                   type="number"
                   min={1024}
@@ -625,12 +625,12 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                 />
               </SettingRow>
-              <SettingRow title="密钥" description="zashboard 的 Password 字段。留空保存会自动生成；开启后请只在可信局域网使用。">
+              <SettingRow title={t('settings.controllerSecret')} description={t('settings.controllerSecretDesc')}>
                 <div className="flex items-center gap-2">
                   <input
                     value={form.externalControllerSecret}
                     onChange={(event) => setForm((prev) => ({ ...prev, externalControllerSecret: event.target.value }))}
-                    placeholder="留空自动生成"
+                    placeholder={t('settings.secretPlaceholder')}
                     className="focus-ring h-9 w-[260px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 font-mono text-[10px] text-ink placeholder:font-sans placeholder:text-muted/50"
                   />
                   <Button
@@ -642,13 +642,13 @@ export function SettingsPage() {
                       setForm((prev) => ({ ...prev, externalControllerSecret: secret }));
                     }}
                   >
-                    生成
+                    {t('settings.generate')}
                   </Button>
                 </div>
               </SettingRow>
               {form.externalController ? (
                 <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                  启用后 Clash 控制器会监听 0.0.0.0:{form.externalControllerPort}，局域网内知道密钥的人都能管理内核。zashboard 填：类型 Clash、协议 HTTP、Host 为 NAS 的局域网 IP、Port {form.externalControllerPort}、Password 为上面的密钥。
+                  {t('settings.controllerWarning', { port: form.externalControllerPort })}
                 </p>
               ) : null}
             </div>
@@ -657,11 +657,11 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Network className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">透明代理</h3>
-              {status!.app.transparentActive ? <Badge tone="success">已生效</Badge> : null}
+              <h3 className="text-sm font-semibold text-ink">{t('settings.transparentTitle')}</h3>
+              {status!.app.transparentActive ? <Badge tone="success">{t('settings.active')}</Badge> : null}
             </div>
             <div className="pt-1">
-              <SettingRow title="代理模式" description="TUN 支持 TCP/UDP；Redir 仅接管 TCP 和 DNS，UDP/QUIC 仍直连。切换后内核会重启。">
+              <SettingRow title={t('settings.proxyMode')} description={t('settings.proxyModeDesc')}>
                 <select
                   value={form.proxyMode}
                   onChange={(event) => {
@@ -674,20 +674,20 @@ export function SettingsPage() {
                   }}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value="off">关闭</option>
+                  <option value="off">{t('settings.modeOff')}</option>
                   <option value="tun" disabled={!status!.app.tunCapable}>TUN</option>
                   <option value="redir" disabled={!status!.app.rootMode}>Redir（TCP）</option>
-                  <option value="tproxy" disabled={!status!.app.rootMode}>TProxy（局域网）</option>
+                  <option value="tproxy" disabled={!status!.app.rootMode}>{t('settings.modeTproxy')}</option>
                 </select>
               </SettingRow>
               {form.proxyMode === 'tun' ? (
                 <>
                   {!status!.app.tunCapable ? (
                     <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                      当前内核缺少 cap_net_admin 能力。请重新安装/升级 FPK，或手动执行 setcap。
+                      {t('settings.tunCapabilityMissing')}
                     </p>
                   ) : null}
-                  <SettingRow title="TUN 栈" description="gVisor 兼容性最好；System 性能更高；Mixed 由内核选择。">
+                  <SettingRow title={t('settings.tunStack')} description={t('settings.tunStackDesc')}>
                     <select
                       value={form.tunStack}
                       onChange={(event) => setForm((prev) => ({ ...prev, tunStack: event.target.value as Settings['tunStack'] }))}
@@ -698,19 +698,19 @@ export function SettingsPage() {
                       <option value="mixed">Mixed</option>
                     </select>
                   </SettingRow>
-                  <SettingRow title="自动接管路由" description="自动设置 TUN 路由和接口检测。开启后可能影响 NAS 自身网络，请确认后再保存。">
-                    <Switch checked={form.tunAutoRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoRoute: value }))} label="自动接管路由" />
+                  <SettingRow title={t('settings.autoRoute')} description={t('settings.autoRouteDesc')}>
+                    <Switch checked={form.tunAutoRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoRoute: value }))} label={t('settings.autoRoute')} />
                   </SettingRow>
-                  <SettingRow title="自动检测接口" description="自动选择出口网卡；多网卡或旁路由场景关闭后可手动指定。">
-                    <Switch checked={form.tunAutoDetectInterface} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoDetectInterface: value }))} label="自动检测接口" />
+                  <SettingRow title={t('settings.autoDetect')} description={t('settings.autoDetectDesc')}>
+                    <Switch checked={form.tunAutoDetectInterface} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoDetectInterface: value }))} label={t('settings.autoDetect')} />
                   </SettingRow>
-                  <SettingRow title="严格路由" description="只接受从 TUN 进入的流量，防止流量绕过内核。开启后可能影响 NAS 自身访问。">
-                    <Switch checked={form.tunStrictRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunStrictRoute: value }))} label="严格路由" />
+                  <SettingRow title={t('settings.strictRoute')} description={t('settings.strictRouteDesc')}>
+                    <Switch checked={form.tunStrictRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunStrictRoute: value }))} label={t('settings.strictRoute')} />
                   </SettingRow>
-                  <SettingRow title="DNS 劫持" description="把发往 53 端口的 DNS 请求交给 mihomo DNS 处理。">
-                    <Switch checked={form.tunDnsHijack} onChange={(value) => setForm((prev) => ({ ...prev, tunDnsHijack: value }))} label="DNS 劫持" />
+                  <SettingRow title={t('settings.dnsHijack')} description={t('settings.dnsHijackDesc')}>
+                    <Switch checked={form.tunDnsHijack} onChange={(value) => setForm((prev) => ({ ...prev, tunDnsHijack: value }))} label={t('settings.dnsHijack')} />
                   </SettingRow>
-                  <SettingRow title="设备名" description="TUN 网卡名称，修改后需重启内核生效。">
+                  <SettingRow title={t('settings.deviceName')} description={t('settings.deviceNameDesc')}>
                     <input
                       value={form.tunDevice}
                       onChange={(event) => setForm((prev) => ({ ...prev, tunDevice: event.target.value }))}
@@ -718,7 +718,7 @@ export function SettingsPage() {
                       className="focus-ring h-9 w-32 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                     />
                   </SettingRow>
-                  <SettingRow title="MTU" description="默认 9000；部分网络不兼容大包时可改为 1500。">
+                  <SettingRow title={t('settings.mtu')} description={t('settings.mtuDesc')}>
                     <input
                       type="number"
                       min={576}
@@ -728,11 +728,11 @@ export function SettingsPage() {
                       className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                     />
                   </SettingRow>
-                  <SettingRow title="GSO" description="通用分段卸载，提升吞吐；个别网卡驱动不兼容时关闭。">
-                    <Switch checked={form.tunGso} onChange={(value) => setForm((prev) => ({ ...prev, tunGso: value }))} label="启用 GSO" />
+                  <SettingRow title={t('settings.gso')} description={t('settings.gsoDesc')}>
+                    <Switch checked={form.tunGso} onChange={(value) => setForm((prev) => ({ ...prev, tunGso: value }))} label={t('settings.enableGso')} />
                   </SettingRow>
                   {form.tunGso ? (
-                    <SettingRow title="GSO 最大分段" description="单个 GSO 分段的最大字节数。">
+                    <SettingRow title={t('settings.gsoMaxSize')} description={t('settings.gsoMaxSizeDesc')}>
                       <input
                         type="number"
                         min={1024}
@@ -744,7 +744,7 @@ export function SettingsPage() {
                       />
                     </SettingRow>
                   ) : null}
-                  <SettingRow title="排除网段" description="这些网段不进 TUN，常用于局域网直连。多个用逗号分隔。">
+                  <SettingRow title={t('settings.excludeCidrs')} description={t('settings.excludeCidrsDesc')}>
                     <input
                       value={form.tunExcludeCidrs}
                       onChange={(event) => setForm((prev) => ({ ...prev, tunExcludeCidrs: event.target.value }))}
@@ -752,7 +752,7 @@ export function SettingsPage() {
                       className="focus-ring h-9 w-[300px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                     />
                   </SettingRow>
-                  <SettingRow title="仅接管网段" description="只接管这些网段；留空表示全部接管。">
+                  <SettingRow title={t('settings.includeCidrs')} description={t('settings.includeCidrsDesc')}>
                     <input
                       value={form.tunIncludeCidrs}
                       onChange={(event) => setForm((prev) => ({ ...prev, tunIncludeCidrs: event.target.value }))}
@@ -762,17 +762,17 @@ export function SettingsPage() {
                   </SettingRow>
                   {!form.tunAutoRoute ? (
                     <p className="mt-2 rounded-lg border border-danger/20 bg-danger/6 px-3 py-2 text-[10px] leading-relaxed text-danger">
-                      自动接管路由未开启：TUN 网卡已创建，但本机流量不会进入 mihomo，连接页会一直为空。需要透明代理请开启“自动接管路由”。
+                      {t('settings.autoRouteWarning')}
                     </p>
                   ) : null}
                   <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                    TUN 模式会影响整个 NAS 的网络出口；如果开启后 SSH/管理页面断开，可通过应用中心停止 Momo 后重新连接。
+                    {t('settings.tunWarning')}
                   </p>
                 </>
               ) : null}
               {form.proxyMode === 'tproxy' ? (
                 <>
-                  <SettingRow title="TProxy 端口" description="mihomo 的 tproxy-port，配合 nftables 和策略路由使用。">
+                  <SettingRow title={t('settings.tproxyPort')} description={t('settings.tproxyPortDesc')}>
                     <input
                       type="number"
                       min={1024}
@@ -783,7 +783,7 @@ export function SettingsPage() {
                     />
                   </SettingRow>
                   <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                    TProxy 只接管经过 NAS 网关的局域网/容器 TCP + UDP 流量，并添加 fwmark 0x233 的策略路由；如果配置错误可能导致局域网断网，请确认后再开启。
+                    {t('settings.tproxyWarning')}
                   </p>
                 </>
               ) : null}
@@ -791,13 +791,13 @@ export function SettingsPage() {
                 <>
                   {!status!.app.rootMode ? (
                     <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                      Redir 需要应用以 root 运行，当前安装包不是 root 模式。
+                      {t('settings.redirRootWarning')}
                     </p>
                   ) : null}
-                  <SettingRow title="接管局域网转发" description="把经过 NAS 转发的局域网/容器 TCP 和 DNS 流量重定向到 mihomo。需要客户端把网关指向 NAS。">
-                    <Switch checked={form.lanTransparent} onChange={(value) => setForm((prev) => ({ ...prev, lanTransparent: value }))} label="接管局域网转发" />
+                  <SettingRow title={t('settings.lanForward')} description={t('settings.lanForwardDesc')}>
+                    <Switch checked={form.lanTransparent} onChange={(value) => setForm((prev) => ({ ...prev, lanTransparent: value }))} label={t('settings.lanForward')} />
                   </SettingRow>
-                  <SettingRow title="Redir 端口" description="nftables 把本机新建 TCP 连接重定向到该端口；不要与其它透明代理占用同一端口。">
+                  <SettingRow title={t('settings.redirPort')} description={t('settings.redirPortDesc')}>
                     <input
                       type="number"
                       min={1024}
@@ -808,8 +808,8 @@ export function SettingsPage() {
                     />
                   </SettingRow>
                   <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                    启用后所有本机新建 TCP 连接和 DNS 查询会被接管（mihomo 自身流量除外）。如果和 ShellCrash 同时管理透明代理，规则会冲突；请只保留一个。
-                    {form.lanTransparent ? ' 局域网转发接管还会影响 Docker 容器和其它经过 NAS 网关的设备，请确认后再开启。' : ''}
+                    {t('settings.redirWarning')}
+                    {form.lanTransparent ? ` ${t('settings.lanForwardWarning')}` : ''}
                   </p>
                   {status!.app.transparentError ? <p className="mt-2 text-[10px] text-danger">{status!.app.transparentError}</p> : null}
                 </>
@@ -820,10 +820,10 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <MonitorCog className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">运行策略</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.policyTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="代理模式" description="规则模式按配置文件分流；全局模式所有流量走当前节点；直连模式不经过代理。">
+              <SettingRow title={t('settings.proxyMode')} description={t('settings.proxyModeRuleDesc')}>
                 <Segmented<Mode>
                   value={form.mode}
                   onChange={(mode) => setForm((prev) => ({ ...prev, mode }))}
@@ -831,43 +831,43 @@ export function SettingsPage() {
                   options={[{ value: 'rule', label: t('mode.rule') }, { value: 'global', label: t('mode.global') }, { value: 'direct', label: t('mode.direct') }]}
                 />
               </SettingRow>
-              <SettingRow title="日志级别" description="调试级别会记录更多信息，可能增加日志量。">
+              <SettingRow title={t('settings.logLevel')} description={t('settings.logLevelDesc')}>
                 <select
                   value={form.logLevel}
                   onChange={(event) => setForm((prev) => ({ ...prev, logLevel: event.target.value as LogLevel }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  {LOG_LEVELS.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}
+                  {LOG_LEVELS.map((item) => <option key={item.value} value={item.value}>{t(item.labelKey)}</option>)}
                 </select>
               </SettingRow>
-              <SettingRow title="统一延迟" description="使用相同 URL 测速，便于比较不同节点。">
-                <Switch checked={form.unifiedDelay} onChange={(value) => setForm((prev) => ({ ...prev, unifiedDelay: value }))} label="统一延迟" />
+              <SettingRow title={t('settings.unifiedDelay')} description={t('settings.unifiedDelayDesc')}>
+                <Switch checked={form.unifiedDelay} onChange={(value) => setForm((prev) => ({ ...prev, unifiedDelay: value }))} label={t('settings.unifiedDelay')} />
               </SettingRow>
-              <SettingRow title="TCP 并发" description="并发建立 TCP 连接，降低握手等待时间。">
-                <Switch checked={form.tcpConcurrent} onChange={(value) => setForm((prev) => ({ ...prev, tcpConcurrent: value }))} label="TCP 并发" />
+              <SettingRow title={t('settings.tcpConcurrent')} description={t('settings.tcpConcurrentDesc')}>
+                <Switch checked={form.tcpConcurrent} onChange={(value) => setForm((prev) => ({ ...prev, tcpConcurrent: value }))} label={t('settings.tcpConcurrent')} />
               </SettingRow>
             </div>
-            {portChanged ? <p className="mt-3 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[11px] leading-relaxed text-warning">端口已修改，保存后内核会重启，当前连接会中断。</p> : null}
+            {portChanged ? <p className="mt-3 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[11px] leading-relaxed text-warning">{t('settings.portChanged')}</p> : null}
           </Card>
 
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <RefreshCw className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">订阅更新</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.subscriptionTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="自动更新订阅" description="定时更新所有订阅链接的配置；关闭后只能手动更新。">
+              <SettingRow title={t('settings.autoUpdateSub')} description={t('settings.autoUpdateSubDesc')}>
                 <select
                   value={form.subscriptionUpdateHours}
                   onChange={(event) => setForm((prev) => ({ ...prev, subscriptionUpdateHours: Number(event.target.value) }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value={0}>关闭</option>
-                  <option value={6}>每 6 小时</option>
-                  <option value={12}>每 12 小时</option>
-                  <option value={24}>每天</option>
-                  <option value={48}>每 2 天</option>
-                  <option value={168}>每周</option>
+                                    <option value={0}>{t('settings.everyOff')}</option>
+                  <option value={6}>{t('settings.every6h')}</option>
+                  <option value={12}>{t('settings.every12h')}</option>
+                  <option value={24}>{t('settings.everyDay')}</option>
+                  <option value={48}>{t('settings.every2d')}</option>
+                  <option value={168}>{t('settings.everyWeek')}</option>
                 </select>
               </SettingRow>
             </div>
@@ -876,48 +876,48 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <CalendarClock className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">定时任务</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.scheduleTitle')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="定时更新 Provider" description="定时重新下载所有 proxy provider 的节点列表。">
+              <SettingRow title={t('settings.autoUpdateProvider')} description={t('settings.autoUpdateProviderDesc')}>
                 <select
                   value={form.providerUpdateHours}
                   onChange={(event) => setForm((prev) => ({ ...prev, providerUpdateHours: Number(event.target.value) }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value={0}>关闭</option>
-                  <option value={6}>每 6 小时</option>
-                  <option value={12}>每 12 小时</option>
-                  <option value={24}>每天</option>
-                  <option value={48}>每 2 天</option>
-                  <option value={168}>每周</option>
+                                    <option value={0}>{t('settings.everyOff')}</option>
+                  <option value={6}>{t('settings.every6h')}</option>
+                  <option value={12}>{t('settings.every12h')}</option>
+                  <option value={24}>{t('settings.everyDay')}</option>
+                  <option value={48}>{t('settings.every2d')}</option>
+                  <option value={168}>{t('settings.everyWeek')}</option>
                 </select>
               </SettingRow>
-              <SettingRow title="定时更新规则集" description="定时重新下载所有 RULE-SET 规则文件。">
+              <SettingRow title={t('settings.autoUpdateRuleSet')} description={t('settings.autoUpdateRuleSetDesc')}>
                 <select
                   value={form.ruleProviderUpdateHours}
                   onChange={(event) => setForm((prev) => ({ ...prev, ruleProviderUpdateHours: Number(event.target.value) }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value={0}>关闭</option>
-                  <option value={6}>每 6 小时</option>
-                  <option value={12}>每 12 小时</option>
-                  <option value={24}>每天</option>
-                  <option value={48}>每 2 天</option>
-                  <option value={168}>每周</option>
+                                    <option value={0}>{t('settings.everyOff')}</option>
+                  <option value={6}>{t('settings.every6h')}</option>
+                  <option value={12}>{t('settings.every12h')}</option>
+                  <option value={24}>{t('settings.everyDay')}</option>
+                  <option value={48}>{t('settings.every2d')}</option>
+                  <option value={168}>{t('settings.everyWeek')}</option>
                 </select>
               </SettingRow>
-              <SettingRow title="定时重启内核" description="按固定间隔重启 mihomo，用于释放内存或刷新连接。">
+              <SettingRow title={t('settings.autoRestartCore')} description={t('settings.autoRestartCoreDesc')}>
                 <select
                   value={form.coreRestartHours}
                   onChange={(event) => setForm((prev) => ({ ...prev, coreRestartHours: Number(event.target.value) }))}
                   className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
                 >
-                  <option value={0}>关闭</option>
-                  <option value={24}>每天</option>
-                  <option value={48}>每 2 天</option>
-                  <option value={72}>每 3 天</option>
-                  <option value={168}>每周</option>
+                                    <option value={0}>{t('settings.everyOff')}</option>
+                  <option value={24}>{t('settings.everyDay')}</option>
+                  <option value={48}>{t('settings.every2d')}</option>
+                  <option value={72}>{t('settings.every3d')}</option>
+                  <option value={168}>{t('settings.everyWeek')}</option>
                 </select>
               </SettingRow>
             </div>
@@ -929,7 +929,7 @@ export function SettingsPage() {
               <h3 className="text-sm font-semibold text-ink">DNS</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="DNS 监听端口" description="mihomo 内置 DNS 监听端口，使用 1024 以上端口避免权限问题。">
+              <SettingRow title={t('settings.dnsPort')} description={t('settings.dnsPortDesc')}>
                 <input
                   type="number"
                   min={1024}
@@ -939,7 +939,7 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                 />
               </SettingRow>
-              <SettingRow title="DNS 服务器" description="留空沿用订阅配置；填写后覆盖 dns.nameserver，多个用逗号分隔。">
+              <SettingRow title={t('settings.dnsNameserver')} description={t('settings.dnsNameserverDesc')}>
                 <input
                   value={form.dnsNameserver}
                   onChange={(event) => setForm((prev) => ({ ...prev, dnsNameserver: event.target.value }))}
@@ -953,20 +953,20 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Terminal className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">系统代理环境变量</h3>
-              {form.systemProxyEnabled ? <Badge tone="accent">已写入</Badge> : null}
+              <h3 className="text-sm font-semibold text-ink">{t('settings.sysProxyTitle')}</h3>
+              {form.systemProxyEnabled ? <Badge tone="accent">{t('settings.sysProxyWritten')}</Badge> : null}
             </div>
             <div className="pt-1">
-              <SettingRow title="启用" description="把 http_proxy / https_proxy / no_proxy 写进系统文件，供命令行和各程序使用。">
-                <Switch checked={form.systemProxyEnabled} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnabled: value }))} label="启用系统代理" />
+              <SettingRow title={t('settings.sysProxyEnable')} description={t('settings.sysProxyEnableDesc')}>
+                <Switch checked={form.systemProxyEnabled} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnabled: value }))} label={t('settings.enableSystemProxy')} />
               </SettingRow>
-              <SettingRow title="写入 /etc/environment" description="系统级环境变量，重新登录后生效。">
-                <Switch checked={form.systemProxyEnvFile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnvFile: value }))} label="写入 environment" />
+              <SettingRow title={t('settings.envFile')} description={t('settings.envFileDesc')}>
+                <Switch checked={form.systemProxyEnvFile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnvFile: value }))} label={t('settings.writeEnvironment')} />
               </SettingRow>
-              <SettingRow title="写入 profile.d" description="生成 /etc/profile.d/momo-proxy.sh，登录 shell 立即生效。">
-                <Switch checked={form.systemProxyProfile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyProfile: value }))} label="写入 profile.d" />
+              <SettingRow title={t('settings.profileFile')} description={t('settings.profileFileDesc')}>
+                <Switch checked={form.systemProxyProfile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyProfile: value }))} label={t('settings.writeProfile')} />
               </SettingRow>
-              <SettingRow title="代理地址" description="默认 127.0.0.1；容器或外部客户端可填 NAS 内网 IP。">
+              <SettingRow title={t('settings.proxyHost')} description={t('settings.proxyHostDesc')}>
                 <input
                   value={form.systemProxyHost}
                   onChange={(event) => setForm((prev) => ({ ...prev, systemProxyHost: event.target.value }))}
@@ -974,7 +974,7 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-40 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                 />
               </SettingRow>
-              <SettingRow title="代理端口" description="填 0 表示跟随混合代理端口。">
+              <SettingRow title={t('settings.sysProxyPort')} description={t('settings.sysProxyPortDesc')}>
                 <input
                   type="number"
                   min={0}
@@ -984,7 +984,7 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
                 />
               </SettingRow>
-              <SettingRow title="NO_PROXY" description="不走代理的地址，留空使用局域网默认值。">
+              <SettingRow title="NO_PROXY" description={t('settings.noProxyDesc')}>
                 <input
                   value={form.systemProxyNoProxy}
                   onChange={(event) => setForm((prev) => ({ ...prev, systemProxyNoProxy: event.target.value }))}
@@ -997,13 +997,13 @@ export function SettingsPage() {
                   {Object.entries(systemProxy.data.status.targets).map(([key, target]) => (
                     <div key={key} className="flex items-center justify-between gap-2">
                       <span className="mono truncate">{target.path}</span>
-                      <span className={target.applied ? 'text-success' : 'text-muted/50'}>{target.applied ? '已写入' : '未写入'}</span>
+                      <span className={target.applied ? 'text-success' : 'text-muted/50'}>{target.applied ? t('settings.written') : t('settings.notWritten')}</span>
                     </div>
                   ))}
                 </div>
               ) : null}
               <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
-                写入后会修改系统文件 /etc/environment 和 /etc/profile.d；取消启用会移除 Momo 写入的块，不影响文件里的其他内容。
+                {t('settings.sysProxyWarning')}
               </p>
             </div>
           </Card>
@@ -1011,30 +1011,30 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <ServerCog className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">内核操作</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.coreOpsTitle')}</h3>
             </div>
             <div className="mt-3">
-              <SettingRow title="开机自动启动内核" description="应用启动时自动启动 mihomo。关闭后，重启应用或设备时内核保持停止；修改仅下次应用启动生效。">
-                <Switch checked={form.coreAutoStart} onChange={(value) => setForm((prev) => ({ ...prev, coreAutoStart: value }))} label="开机自动启动内核" />
+              <SettingRow title={t('settings.coreAutoStart')} description={t('settings.coreAutoStartDesc')}>
+                <Switch checked={form.coreAutoStart} onChange={(value) => setForm((prev) => ({ ...prev, coreAutoStart: value }))} label={t('settings.coreAutoStart')} />
               </SettingRow>
             </div>
             <div className="mt-3 flex flex-wrap items-center gap-2">
               {running ? (
                 <>
-                  <Button variant="danger" size="sm" icon={<Power className="h-3.5 w-3.5" />} loading={stopping} onClick={() => setConfirmStop(true)}>停止内核</Button>
-                  <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} loading={restarting} onClick={() => setConfirmRestart(true)}>重启内核</Button>
+                  <Button variant="danger" size="sm" icon={<Power className="h-3.5 w-3.5" />} loading={stopping} onClick={() => setConfirmStop(true)}>{t('core.stop')}</Button>
+                  <Button variant="secondary" size="sm" icon={<RotateCcw className="h-3.5 w-3.5" />} loading={restarting} onClick={() => setConfirmRestart(true)}>{t('settings.restartCore')}</Button>
                 </>
               ) : (
-                <Button variant="primary" size="sm" icon={<Play className="h-3.5 w-3.5" />} loading={starting} onClick={() => { void startCore(); }}>启动内核</Button>
+                <Button variant="primary" size="sm" icon={<Play className="h-3.5 w-3.5" />} loading={starting} onClick={() => { void startCore(); }}>{t('core.start')}</Button>
               )}
-              <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={reloading} disabled={!running} onClick={() => { void reload(); }}>热重载配置</Button>
-              <span className="text-[11px] text-muted">{running ? '停止会断开所有代理连接；重启会重新加载配置。' : '内核停止时代理端口不监听。'}</span>
+              <Button variant="secondary" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={reloading} disabled={!running} onClick={() => { void reload(); }}>{t('settings.hotReload')}</Button>
+              <span className="text-[11px] text-muted">{running ? t('settings.coreOpsDesc') : t('settings.coreOpsDesc2')}</span>
             </div>
             <div className="mt-4 grid grid-cols-2 gap-4 border-t border-line/8 pt-4 sm:grid-cols-4">
-              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">状态</div><div className="mt-1 text-xs text-ink">{running ? '运行中' : status!.core.state === 'stopped' ? '已停止' : status!.core.state === 'error' ? '异常' : status!.core.state === 'starting' ? '启动中' : status!.core.state === 'stopping' ? '停止中' : '重启中'}</div></div>
-              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">版本</div><div className="mt-1 mono text-xs text-ink">{status!.core.version ?? '—'}</div></div>
-              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">运行时长</div><div className="mt-1 text-xs text-ink">{formatUptime(status!.core.startedAt, now)}</div></div>
-              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">内存</div><div className="mt-1 text-xs text-ink">{formatBytes(traffic?.memory ?? 0)}</div></div>
+              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('settings.status')}</div><div className="mt-1 text-xs text-ink">{t(`core.${status!.core.state}`)}</div></div>
+              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('settings.coreVersion')}</div><div className="mt-1 mono text-xs text-ink">{status!.core.version ?? '—'}</div></div>
+              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('settings.uptime')}</div><div className="mt-1 text-xs text-ink">{formatUptime(status!.core.startedAt, now, t)}</div></div>
+              <div><div className="text-[10px] uppercase tracking-[0.12em] text-muted/60">{t('settings.memory')}</div><div className="mt-1 text-xs text-ink">{formatBytes(traffic?.memory ?? 0)}</div></div>
             </div>
           </Card>
         </div>
@@ -1076,25 +1076,25 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Download className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">应用更新</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.appUpdate')}</h3>
               {updateInfo?.hasUpdate ? <Badge tone="accent">v{updateInfo.latestVersion}</Badge> : null}
             </div>
             <div className="pt-1">
-              <SettingRow title="当前版本" description="从 GitHub Releases 检查更新，下载后通过应用中心原位升级。">
+              <SettingRow title={t('settings.currentVersion')} description={t('settings.appUpdateDesc')}>
                 <span className="mono text-xs text-ink">v{status!.app.version}</span>
               </SettingRow>
               {updateInfo?.hasUpdate ? (
                 <div className="mt-1 rounded-xl border border-accent/20 bg-accent/5 px-3.5 py-3">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="text-[12px] font-medium text-ink">发现新版本 v{updateInfo.latestVersion}</span>
+                    <span className="text-[12px] font-medium text-ink">{t('settings.updateFound', { version: updateInfo.latestVersion })}</span>
                     {updateInfo.asset ? <span className="text-[10px] text-muted/70">{updateInfo.asset.name} · {(updateInfo.asset.size / 1048576).toFixed(1)} MB</span> : null}
                   </div>
                   {updateInfo.notes ? (
                     <pre className="mt-2 max-h-[160px] overflow-auto whitespace-pre-wrap rounded-lg bg-surface2/60 p-2.5 text-[10px] leading-relaxed text-muted">{updateInfo.notes.slice(0, 2000)}</pre>
                   ) : null}
                   <div className="mt-2 flex items-center gap-2">
-                    <Button variant="primary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={updateStarting || updateState?.phase === 'downloading' || updateState?.phase === 'installing'} onClick={() => { void startUpdate(); }}>下载并升级</Button>
-                    <a href={updateInfo.htmlUrl} target="_blank" rel="noreferrer" className="text-[11px] text-accent hover:underline">查看 Release</a>
+                    <Button variant="primary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={updateStarting || updateState?.phase === 'downloading' || updateState?.phase === 'installing'} onClick={() => { void startUpdate(); }}>{t('settings.downloadUpgrade')}</Button>
+                    <a href={updateInfo.htmlUrl} target="_blank" rel="noreferrer" className="text-[11px] text-accent hover:underline">{t('settings.viewRelease')}</a>
                   </div>
                 </div>
               ) : null}
@@ -1109,7 +1109,7 @@ export function SettingsPage() {
                 </div>
               ) : null}
               <div className="mt-2">
-                <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={updateChecking} onClick={() => { void checkUpdate(); }}>检查更新</Button>
+                <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={updateChecking} onClick={() => { void checkUpdate(); }}>{t('settings.checkUpdate')}</Button>
               </div>
             </div>
           </Card>
@@ -1117,16 +1117,16 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Info className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">应用信息</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.appInfo')}</h3>
             </div>
             <div className="mt-2 divide-y divide-line/6">
               {[
-                { label: 'Momo 版本', value: status!.app.version, mono: true },
-                { label: 'mihomo 内核', value: status!.core.version ?? '—', mono: true },
-                { label: '运行平台', value: status!.app.platform, mono: true },
-                { label: '统一网关', value: status!.app.gatewayPrefix, mono: true },
-                { label: '数据目录', value: status!.app.dataDir ?? '—', mono: true, breakAll: true },
-                { label: '安装形态', value: status!.app.packaged ? 'fnOS 应用包' : '本地开发', mono: false },
+                { label: t('settings.momoVersion'), value: status!.app.version, mono: true },
+                { label: t('settings.coreLabel'), value: status!.core.version ?? '—', mono: true },
+                { label: t('settings.platform'), value: status!.app.platform, mono: true },
+                { label: t('settings.gateway'), value: status!.app.gatewayPrefix, mono: true },
+                { label: t('settings.dataDir'), value: status!.app.dataDir ?? '—', mono: true, breakAll: true },
+                { label: t('settings.installType'), value: status!.app.packaged ? t('settings.packaged') : t('settings.localDev'), mono: false },
               ].map((item) => (
                 <div key={item.label} className="flex items-start justify-between gap-3 py-2.5">
                   <span className="shrink-0 text-[11px] text-muted">{item.label}</span>
@@ -1138,61 +1138,61 @@ export function SettingsPage() {
               href={`${import.meta.env.BASE_URL}logs`}
               className="mt-3 flex items-center justify-center gap-1.5 rounded-lg border border-line/8 py-2 text-[11px] text-muted transition hover:border-accent/20 hover:text-accent"
             >
-              <Link2 className="h-3 w-3" /> 查看运行日志
+              <Link2 className="h-3 w-3" /> {t('settings.viewLogs')}
             </a>
           </Card>
 
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <ShieldCheck className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">访问与安全</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.securityTitle')}</h3>
             </div>
             <ul className="mt-3 space-y-2.5 text-[11px] leading-relaxed text-muted">
-              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />面板通过飞牛 fnOS 统一网关访问，需要管理员登录态。</li>
-              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />mihomo 控制器只监听 <span className="mono text-ink/80">127.0.0.1</span>，不暴露到局域网。</li>
-              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />{form.allowLan ? '代理端口已允许局域网访问，请信任所在网络。' : '代理端口仅本机可用。'}</li>
-              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />订阅信息与配置保存在应用数据目录，不写入共享目录。</li>
+              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />{t('settings.securityGateway')}</li>
+              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />{t('settings.securityController')} <span className="mono text-ink/80">127.0.0.1</span></li>
+              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />{form.allowLan ? t('settings.lanAllowed') : t('settings.lanLocalOnly')}</li>
+              <li className="flex gap-2"><span className="mt-1.5 h-1 w-1 shrink-0 rounded-full bg-accent/60" />{t('settings.securityData')}</li>
             </ul>
           </Card>
 
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <DatabaseBackup className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">备份与恢复</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.backupTitle')}</h3>
             </div>
-            <p className="mt-3 text-[11px] leading-relaxed text-muted">备份包含应用设置和全部订阅内容，不包含内核二进制、日志和节点选择缓存。备份文件含订阅 token，请妥善保存。</p>
+            <p className="mt-3 text-[11px] leading-relaxed text-muted">{t('settings.backupNote')}</p>
             <div className="mt-3 flex flex-wrap gap-2">
-              <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={backupBusy} onClick={() => { void downloadBackup(); }}>下载备份</Button>
-              <Button variant="secondary" size="sm" icon={<Upload className="h-3.5 w-3.5" />} loading={restoreBusy} onClick={chooseRestoreFile}>恢复备份</Button>
+              <Button variant="secondary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={backupBusy} onClick={() => { void downloadBackup(); }}>{t('settings.downloadBackup')}</Button>
+              <Button variant="secondary" size="sm" icon={<Upload className="h-3.5 w-3.5" />} loading={restoreBusy} onClick={chooseRestoreFile}>{t('settings.restoreBackup')}</Button>
             </div>
           </Card>
 
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <FolderCog className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">使用提示</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('settings.tipsTitle')}</h3>
             </div>
             <div className="mt-3 space-y-2 text-[11px] leading-relaxed text-muted">
-              <p>· 局域网设备使用混合代理端口即可同时支持 HTTP 与 SOCKS5。</p>
-              <p>· 节点选择会写入 mihomo 缓存，内核重启后保持。</p>
-              <p>· 若内核异常，请先在日志页查看 stderr 输出。</p>
+              <p>{t('settings.tip1')}</p>
+              <p>{t('settings.tip2')}</p>
+              <p>{t('settings.tip3')}</p>
             </div>
             <a href="https://wiki.metacubex.one/" target="_blank" rel="noreferrer" className="mt-3 flex items-center gap-1.5 text-[11px] text-accent hover:underline">
-              配置文档 <ExternalLink className="h-3 w-3" />
+              {t('settings.docs')} <ExternalLink className="h-3 w-3" />
             </a>
           </Card>
         </div>
       </div>
 
       <div className="flex items-center gap-2 px-1 text-[11px] text-muted/50">
-        <Cpu className="h-3 w-3" /> 设置写入数据目录后由内核重启生效，配置校验失败时不会覆盖运行中的配置。
+        <Cpu className="h-3 w-3" /> {t('settings.footerNote')}
       </div>
 
       <ConfirmDialog
         open={confirmRestart}
-        title="重启内核"
-        message="重启会立即中断所有正在使用的代理连接，客户端需要重新建立连接。确定继续吗？"
-        confirmText="重启"
+        title={t('settings.restartCore')}
+        message={t('settings.restartCoreMessage')}
+        confirmText={t('core.restart')}
         pending={restarting}
         onClose={() => { if (!restarting) setConfirmRestart(false); }}
         onConfirm={() => { void restart(); }}
@@ -1200,9 +1200,9 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={Boolean(pendingRestore)}
-        title="恢复备份"
-        message="恢复会覆盖当前设置和全部订阅，并立即应用配置。确定继续吗？"
-        confirmText="恢复"
+        title={t('settings.restoreTitle')}
+        message={t('settings.restoreMessage')}
+        confirmText={t('settings.restoreConfirm')}
         danger
         pending={restoreBusy}
         onClose={() => { if (!restoreBusy) setPendingRestore(null); }}
@@ -1211,9 +1211,9 @@ export function SettingsPage() {
 
       <ConfirmDialog
         open={confirmStop}
-        title="停止内核"
-        message="停止后代理端口将不再监听，所有客户端会立即断开。配置和订阅不会丢失，可以随时重新启动。确定停止吗？"
-        confirmText="停止"
+        title={t('core.stopConfirmTitle')}
+        message={t('core.stopConfirmMessage')}
+        confirmText={t('core.stop')}
         danger
         pending={stopping}
         onClose={() => { if (!stopping) setConfirmStop(false); }}

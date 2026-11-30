@@ -1,3 +1,4 @@
+import { useI18n } from '../context/I18nContext';
 import { useEffect, useMemo, useRef } from 'react';
 import * as echarts from 'echarts/core';
 import { LineChart } from 'echarts/charts';
@@ -34,6 +35,7 @@ function tooltipFormatter(params: unknown): string {
 }
 
 export function TrafficChart({ history }: { history: TrafficPoint[] }) {
+  const { t } = useI18n();
   const { theme } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
@@ -100,7 +102,7 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
       },
       series: [
         {
-          name: '上传',
+          name: t('chart.upload'),
           type: 'line',
           smooth: true,
           symbol: 'none',
@@ -124,7 +126,7 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
           emphasis: { disabled: true },
         },
         {
-          name: '下载',
+          name: t('chart.download'),
           type: 'line',
           smooth: true,
           symbol: 'none',
@@ -174,7 +176,7 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
       ref={containerRef}
       className="h-[220px] w-full sm:h-[260px]"
       role="img"
-      aria-label="实时上传下载流量曲线"
+      aria-label={t('chart.curve')}
     />
   );
 }

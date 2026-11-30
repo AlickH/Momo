@@ -1,3 +1,4 @@
+import { tGlobal } from './i18n';
 export class ApiError extends Error {
   status: number;
   code?: string;
@@ -24,7 +25,7 @@ interface RequestOptions {
 async function request<T>(path: string, options: RequestOptions = {}): Promise<T> {
   const { method = 'GET', body, timeoutMs = 30000, signal } = options;
   const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(new DOMException('请求超时', 'TimeoutError')), timeoutMs);
+  const timer = setTimeout(() => controller.abort(new DOMException(tGlobal('errors.timeout'), 'TimeoutError')), timeoutMs);
   const abort = () => controller.abort(signal?.reason);
   if (signal) {
     if (signal.aborted) abort();
@@ -56,15 +57,15 @@ async function request<T>(path: string, options: RequestOptions = {}): Promise<T
         code?: string;
         details?: unknown;
       };
-      throw new ApiError(record.error || `请求失败（HTTP ${response.status}）`, response.status, record.code, record.details);
+      throw new ApiError(record.error || tGlobal('errors.httpFailed', { status: response.status }), response.status, record.code, record.details);
     }
     return payload as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
     if (error instanceof DOMException && error.name === 'AbortError') {
-      throw new ApiError('请求超时，请稍后重试', 0);
+      throw new ApiError(tGlobal('errors.timeoutRetry'), 0);
     }
-    throw new ApiError(error instanceof Error ? error.message : '网络请求失败', 0);
+    throw new ApiError(error instanceof Error ? error.message : tGlobal('errors.networkFailed'), 0);
   } finally {
     clearTimeout(timer);
     if (signal) signal.removeEventListener('abort', abort);
@@ -84,7 +85,7 @@ export async function stream<T>(
   });
   if (!response.ok || !response.body) {
     const text = await response.text().catch(() => '');
-    throw new ApiError(text || `流量流连接失败（HTTP ${response.status}）`, response.status);
+    throw new ApiError(text || tGlobal('errors.streamFailed', { status: response.status }), response.status);
   }
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
@@ -105,7 +106,7 @@ export async function stream<T>(
       boundary = buffer.indexOf('\n\n');
     }
   }
-  throw new ApiError('流量流已断开', 0);
+  throw new ApiError(tGlobal('errors.streamClosed'), 0);
 }
 
 export const api = {

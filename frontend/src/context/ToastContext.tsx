@@ -1,3 +1,4 @@
+import { tGlobal } from '../lib/i18n';
 import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from 'react';
 import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
 
@@ -49,7 +50,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
                 type="button"
                 onClick={() => dismiss(item.id)}
                 className="rounded p-0.5 text-muted transition hover:text-ink"
-                aria-label="关闭提示"
+                aria-label={tGlobal('errors.closeToast')}
               >
                 <X className="h-3.5 w-3.5" />
               </button>

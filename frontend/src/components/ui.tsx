@@ -10,6 +10,7 @@ import {
 import { createPortal } from 'react-dom';
 import { Check, Loader2, Search, X } from 'lucide-react';
 import { cn } from '../lib/cn';
+import { useI18n } from '../context/I18nContext';
 
 export function Button({
   variant = 'secondary',
@@ -166,20 +167,21 @@ export function ProgressBar({
 export function SearchInput({
   value,
   onChange,
-  placeholder = '搜索',
+  placeholder,
   className,
   ...props
 }: Omit<InputHTMLAttributes<HTMLInputElement>, 'onChange'> & {
   value: string;
   onChange: (value: string) => void;
 }) {
+  const { t } = useI18n();
   return (
     <div className={cn('relative', className)}>
       <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted" />
       <input
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('ui.search')}
         className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 pl-9 pr-8 text-sm text-ink placeholder:text-muted/60"
         {...props}
       />
@@ -188,7 +190,7 @@ export function SearchInput({
           type="button"
           onClick={() => onChange('')}
           className="absolute right-2.5 top-1/2 -translate-y-1/2 rounded p-0.5 text-muted hover:text-ink"
-          aria-label="清除搜索"
+          aria-label={t('ui.clearSearch')}
         >
           <X className="h-3.5 w-3.5" />
         </button>
@@ -228,6 +230,7 @@ export function Modal({
       document.body.style.overflow = previous;
     };
   }, [open, onClose]);
+  const { t } = useI18n();
   if (!open) return null;
   const widths = { sm: 'max-w-md', md: 'max-w-xl', lg: 'max-w-3xl' };
   return createPortal(
@@ -239,7 +242,7 @@ export function Modal({
             <h2 id={id} className="text-base font-semibold text-ink">{title}</h2>
             {description ? <p className="mt-1 text-xs leading-relaxed text-muted">{description}</p> : null}
           </div>
-          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted transition hover:bg-surface3 hover:text-ink" aria-label="关闭">
+          <button type="button" onClick={onClose} className="rounded-lg p-1.5 text-muted transition hover:bg-surface3 hover:text-ink" aria-label={t('ui.close')}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -255,7 +258,7 @@ export function ConfirmDialog({
   open,
   title,
   message,
-  confirmText = '确认',
+  confirmText,
   danger = false,
   pending = false,
   onConfirm,
@@ -270,6 +273,7 @@ export function ConfirmDialog({
   onConfirm: () => void;
   onClose: () => void;
 }) {
+  const { t } = useI18n();
   return (
     <Modal
       open={open}
@@ -278,8 +282,8 @@ export function ConfirmDialog({
       size="sm"
       footer={(
         <>
-          <Button variant="ghost" size="sm" onClick={onClose} disabled={pending}>取消</Button>
-          <Button variant={danger ? 'danger' : 'primary'} size="sm" loading={pending} onClick={onConfirm}>{confirmText}</Button>
+          <Button variant="ghost" size="sm" onClick={onClose} disabled={pending}>{t('common.cancel')}</Button>
+          <Button variant={danger ? 'danger' : 'primary'} size="sm" loading={pending} onClick={onConfirm}>{confirmText ?? t('ui.confirm')}</Button>
         </>
       )}
     >
@@ -350,7 +354,8 @@ export function Segmented<T extends string>({
   );
 }
 
-export function CopyButton({ text, label = '复制' }: { text: string; label?: string }) {
+export function CopyButton({ text, label }: { text: string; label?: string }) {
+  const { t } = useI18n();
   const [copied, setCopied] = useState(false);
   return (
     <Button
@@ -367,7 +372,7 @@ export function CopyButton({ text, label = '复制' }: { text: string; label?: s
         }
       }}
     >
-      {copied ? '已复制' : label}
+      {copied ? t('ui.copied') : (label ?? t('ui.copy'))}
     </Button>
   );
 }
