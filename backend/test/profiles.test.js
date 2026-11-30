@@ -5,6 +5,7 @@ const os = require('node:os');
 const path = require('node:path');
 const { ProfileManager, parseUserInfo } = require('../src/profiles');
 const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('../src/rule-state');
+const { parseProfile } = require('../src/config-builder');
 
 const YAML = `
 proxies:
@@ -77,4 +78,10 @@ test('RuleStateStore restores disabled rules by signature', async () => {
   assert.deepEqual(disabledSignatures(disabled), ['Domain\u0001example.com\u0001PROXY']);
   await reloaded.remove('p_aaaaaaaaaaaa');
   assert.deepEqual(reloaded.disabledFor('p_aaaaaaaaaaaa'), []);
+});
+
+test('parseProfile keeps editor content and rejects invalid YAML', () => {
+  const parsed = parseProfile(YAML);
+  assert.equal(parsed.proxyCount, 1);
+  assert.throws(() => parseProfile('proxies: ['), /YAML 解析失败/);
 });

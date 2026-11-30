@@ -209,6 +209,16 @@ function createApp({ env, service, logger }) {
     res.json({ ok: true });
   }));
 
+  api.get('/config/runtime', asyncRoute(async (req, res) => {
+    res.json(await service.getRuntimeConfig());
+  }));
+  api.post('/config/validate', asyncRoute(async (req, res) => {
+    res.json(await service.validateConfigContent(req.body?.content));
+  }));
+  api.put('/profiles/:id/content', asyncRoute(async (req, res) => {
+    res.json({ profile: await service.saveProfileContent(req.params.id, req.body?.content) });
+  }));
+
   api.get('/backup', asyncRoute(async (req, res) => {
     res.setHeader('Content-Disposition', 'attachment; filename="momo-backup.json"');
     res.json(await service.exportBackup());

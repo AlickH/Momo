@@ -19,9 +19,18 @@ const { TransparentManager } = require('./transparent');
 const { ProfileManager, fetchSubscription } = require('./profiles');
 const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('./rule-state');
 const { SettingsStore } = require('./settings');
-const { buildRuntimeConfig, parseProfile } = require('./config-builder');
+const { buildRuntimeConfig, parseProfile, parseYamlObject } = require('./config-builder');
 const { AppError, badRequest, conflict, notFound } = require('./errors');
 const { ensureDir, writeFileAtomic, findFreePort, randomSecret } = require('./util');
+
+function maskSecrets(text) {
+  let masked = false;
+  const next = text.replace(/^(\s*secret:\s*)(\S+)\s*$/m, (match, prefix) => {
+    masked = true;
+    return `${prefix}********`;
+  });
+  return { text: next, masked };
+}
 
 const DEFAULT_DELAY_URL = 'https://www.gstatic.com/generate_204';
 const DELAY_CONCURRENCY = 6;
@@ -533,6 +542,55 @@ class MomoService {
   async restartCore() {
     await this.core.restart();
     return this.core.snapshot();
+  }
+
+  async getRuntimeConfig() {
+    const content = await fs.readFile(this.configPath, 'utf8').catch(() => '');
+    return { content: maskSecrets(content).text, masked: maskSecrets(content).masked };
+  }
+
+  async validateConfigContent(content) {
+    if (typeof content !== 'string' || !content.trim()) throw badRequest('配置内容为空');
+    parseYamlObject(content);
+    const temp = path.join(this.coreDir, `validate-${process.pid}-${Date.now()}.yaml`);
+    try {
+      await writeFileAtomic(temp, content, 0o644);
+      const result = await this.core.validateConfig(temp);
+      return {
+        ok: result.ok,
+        output: result.output,
+      };
+    } finally {
+      await fs.rm(temp, { force: true });
+    }
+  }
+
+  async saveProfileContent(id, content) {
+    if (typeof content !== 'string' || !content.trim()) throw badRequest('配置内容为空');
+    const parsed = parseProfile(content);
+    const credentials = await this.currentControllerCredentials();
+    const yaml = await this.buildConfig(parsed.content, credentials);
+    const temp = path.join(this.coreDir, `validate-${process.pid}-${Date.now()}.yaml`);
+    try {
+      await writeFileAtomic(temp, yaml, 0o644);
+      const result = await this.core.validateConfig(temp);
+      if (!result.ok) {
+        throw new AppError(`配置校验失败：${result.output.split('\n').filter(Boolean).slice(-3).join(' ')}`, {
+          status: 400,
+          code: 'config_invalid',
+        });
+      }
+    } finally {
+      await fs.rm(temp, { force: true });
+    }
+    const item = this.profiles.get(id);
+    await this.profiles.replaceContentFromEditor(id, parsed);
+    if (this.profiles.activeId === id) {
+      await this.applyConfigYaml(yaml);
+      await this.restoreRuleState();
+    }
+    this.logger.info('profiles', `已保存配置 ${item.name}`);
+    return this.profiles.summary(this.profiles.get(id));
   }
 
   async getConfigs() {

@@ -26,6 +26,13 @@ function decodeBase64Yaml(text) {
   }
 }
 
+function parseYamlObject(text) {
+  const parsed = tryParseYaml(text.replace(/^\uFEFF/, ''));
+  if (!parsed.ok) throw badRequest(`YAML 解析失败：${parsed.error.message.split('\n')[0]}`);
+  if (!isPlainObject(parsed.value)) throw badRequest('配置必须是 YAML 对象');
+  return parsed.value;
+}
+
 function parseProfile(content) {
   if (typeof content !== 'string' || !content.trim()) {
     throw badRequest('配置内容为空');
@@ -151,6 +158,7 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
 
 module.exports = {
   parseProfile,
+  parseYamlObject,
   buildRuntimeConfig,
   decodeBase64Yaml,
 };

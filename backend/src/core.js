@@ -281,6 +281,25 @@ class CoreManager extends EventEmitter {
     return this.start();
   }
 
+  async validateConfig(configPath) {
+    return new Promise((resolve) => {
+      const options = { cwd: this.dataDir, env: { ...process.env } };
+      if (process.getuid?.() === 0 && this.appUid) {
+        options.uid = this.appUid;
+        if (this.appGid) options.gid = this.appGid;
+      }
+      const child = spawn(this.bin, ['-t', '-d', this.dataDir, '-f', configPath], {
+        ...options,
+        stdio: ['ignore', 'pipe', 'pipe'],
+      });
+      let output = '';
+      child.stdout.on('data', (chunk) => { output += chunk.toString(); });
+      child.stderr.on('data', (chunk) => { output += chunk.toString(); });
+      child.on('error', (error) => resolve({ ok: false, output: error.message }));
+      child.on('exit', (code) => resolve({ ok: code === 0, output: output.trim() }));
+    });
+  }
+
   async reload(configPath) {
     if (!this.controller) {
       throw new AppError('核心尚未运行', { status: 409, code: 'core_not_running' });

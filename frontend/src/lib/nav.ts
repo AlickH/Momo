@@ -5,6 +5,7 @@ import {
   Route,
   ScrollText,
   Share2,
+  FileCode2,
   Globe2,
   Settings2,
   Waypoints,
@@ -26,6 +27,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/topology', label: '拓扑', description: '来源、出站与目标关系', icon: Share2 },
   { path: '/earth', label: '地图', description: '目标 IP 的地理分布', icon: Globe2 },
   { path: '/rules', label: '规则', description: '分流规则与命中情况', icon: Route },
+  { path: '/config', label: '配置', description: '编辑当前配置 YAML', icon: FileCode2 },
   { path: '/logs', label: '日志', description: '内核与运行日志', icon: ScrollText },
   { path: '/settings', label: '设置', description: '内核参数与系统信息', icon: Settings2 },
 ];
