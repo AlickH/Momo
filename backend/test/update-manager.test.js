@@ -15,3 +15,8 @@ test('ARCH_ASSET maps node arch to release suffix', () => {
   assert.equal(ARCH_ASSET.arm64, 'arm');
   assert.equal(ARCH_ASSET.ia32, undefined);
 });
+
+test('decodeEntities unescapes release note HTML', () => {
+  const { decodeEntities } = require('../src/update-manager');
+  assert.equal(decodeEntities('&lt;h2&gt;A &amp; B&lt;/h2&gt;'), '<h2>A & B</h2>');
+});

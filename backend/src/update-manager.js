@@ -8,9 +8,18 @@ const { AppError, conflict, badRequest } = require('./errors');
 const execFileAsync = promisify(execFile);
 
 const REPO = 'AlickH/Momo';
-const LATEST_URL = `https://github.com/${REPO}/releases/latest`;
+const FEED_URL = `https://github.com/${REPO}/releases.atom`;
 const ARCH_ASSET = { x64: 'x86', arm64: 'arm' };
 const DOWNLOAD_TIMEOUT_MS = 10 * 60 * 1000;
+
+function decodeEntities(text) {
+  return String(text || '')
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
+    .replace(/&amp;/g, '&');
+}
 
 function parseVersion(tag) {
   return String(tag || '').replace(/^v/i, '').split('.').map((part) => Number(part) || 0);
@@ -53,21 +62,24 @@ class UpdateManager {
   }
 
   async check() {
-    let tag;
+    let xml;
     try {
-      const response = await fetch(LATEST_URL, {
-        headers: { 'User-Agent': 'momo-updater' },
-        redirect: 'manual',
+      const response = await fetch(FEED_URL, {
+        headers: { 'User-Agent': 'momo-updater', 'Cache-Control': 'no-cache' },
         signal: AbortSignal.timeout(20000),
       });
-      const location = response.headers.get('location') || '';
-      tag = location.split('/releases/tag/')[1];
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
+      xml = await response.text();
     } catch (error) {
       throw new AppError(`检查更新失败：${error.message}`, { status: 502, code: 'update_check_failed' });
     }
+    const entry = xml.match(/<entry>([\s\S]*?)<\/entry>/);
+    const href = entry?.[1].match(/href="(https:\/\/github\.com\/[^"]+\/releases\/tag\/[^"]+)"/)?.[1];
+    const tag = href?.split('/releases/tag/')[1];
     if (!tag) {
       throw new AppError('检查更新失败：无法获取最新版本号', { status: 502, code: 'update_check_failed' });
     }
+    const notes = entry?.[1].match(/<content[^>]*>([\s\S]*?)<\/content>/)?.[1] || '';
     const version = decodeURIComponent(tag).replace(/^v/i, '');
     const suffix = this.assetSuffix();
     const base = `https://github.com/${REPO}/releases/download/${tag}`;
@@ -76,7 +88,8 @@ class UpdateManager {
       currentVersion: this.currentVersion,
       latestVersion: version,
       hasUpdate: compareVersions(version, this.currentVersion) > 0,
-      htmlUrl: `https://github.com/${REPO}/releases/tag/${tag}`,
+      notes: decodeEntities(notes).replace(/<[^>]+>/g, '').trim().slice(0, 4000),
+      htmlUrl: href,
       asset: { name: fileName, size: 0, url: `${base}/${fileName}` },
       checksumsUrl: `${base}/SHA256SUMS`,
     };
@@ -165,4 +178,4 @@ class UpdateManager {
   }
 }
 
-module.exports = { UpdateManager, compareVersions, parseVersion, ARCH_ASSET };
+module.exports = { UpdateManager, compareVersions, parseVersion, decodeEntities, ARCH_ASSET };
