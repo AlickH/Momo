@@ -36,7 +36,7 @@ import { useApp, type ThemeMode } from '../context/AppContext';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { formatBytes, formatUptime } from '../lib/format';
-import { Badge, Button, Card, ConfirmDialog, CopyButton, Segmented, Switch } from '../components/ui';
+import { Badge, Button, Card, ConfirmDialog, CopyButton, ProgressBar, Segmented, Switch } from '../components/ui';
 import { useNow } from '../hooks/useNow';
 import { usePolling } from '../hooks/usePolling';
 import type { DdnsStatus, LogLevel, Mode, PortForward, Settings } from '../types';
@@ -84,8 +84,52 @@ export function SettingsPage() {
   const [pfTargetPort, setPfTargetPort] = useState('');
   const ddns = usePolling<DdnsStatus>(() => api.get('ddns/status'), 10000);
   const systemProxy = usePolling<{ status: { targets: Record<string, { path: string; applied: boolean }> } }>(() => api.get('system-proxy'), 30000);
+  const [updateInfo, setUpdateInfo] = useState<{ latestVersion: string; hasUpdate: boolean; notes: string; htmlUrl: string; asset: { name: string; size: number } | null } | null>(null);
+  const [updateState, setUpdateState] = useState<{ phase: string; progress: number; message: string; error: string | null } | null>(null);
+  const [updateChecking, setUpdateChecking] = useState(false);
+  const [updateStarting, setUpdateStarting] = useState(false);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Record<string, unknown> | null>(null);
+
+  const checkUpdate = async () => {
+    setUpdateChecking(true);
+    try {
+      const info = await api.get<typeof updateInfo>('update/check', { timeoutMs: 60000 });
+      setUpdateInfo(info);
+      toast(info?.hasUpdate ? `发现新版本 ${info.latestVersion}` : '已是最新版本', info?.hasUpdate ? 'info' : 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '检查更新失败', 'error');
+    } finally {
+      setUpdateChecking(false);
+    }
+  };
+
+  const startUpdate = async () => {
+    setUpdateStarting(true);
+    try {
+      const state = await api.post<typeof updateState>('update/start', undefined, { timeoutMs: 30000 });
+      setUpdateState(state);
+      toast('已开始下载更新', 'info');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '启动更新失败', 'error');
+    } finally {
+      setUpdateStarting(false);
+    }
+  };
+
+  useEffect(() => {
+    if (updateState?.phase !== 'downloading' && updateState?.phase !== 'installing' && updateState?.phase !== 'verifying' && updateState?.phase !== 'checking') return undefined;
+    const timer = setInterval(async () => {
+      try {
+        const state = await api.get<typeof updateState>('update/state');
+        setUpdateState(state);
+        if (state?.phase === 'done' || state?.phase === 'error') clearInterval(timer);
+      } catch {
+        clearInterval(timer);
+      }
+    }, 2000);
+    return () => clearInterval(timer);
+  }, [updateState?.phase]);
 
   const savedKey = JSON.stringify(saved);
   const dirty = JSON.stringify(form) !== savedKey;
@@ -1012,6 +1056,47 @@ export function SettingsPage() {
                   ]}
                 />
               </SettingRow>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center gap-2 border-b border-line/8 pb-3">
+              <Download className="h-4 w-4 text-accent" />
+              <h3 className="text-sm font-semibold text-ink">应用更新</h3>
+              {updateInfo?.hasUpdate ? <Badge tone="accent">v{updateInfo.latestVersion}</Badge> : null}
+            </div>
+            <div className="pt-1">
+              <SettingRow title="当前版本" description="从 GitHub Releases 检查更新，下载后通过应用中心原位升级。">
+                <span className="mono text-xs text-ink">v{status!.app.version}</span>
+              </SettingRow>
+              {updateInfo?.hasUpdate ? (
+                <div className="mt-1 rounded-xl border border-accent/20 bg-accent/5 px-3.5 py-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="text-[12px] font-medium text-ink">发现新版本 v{updateInfo.latestVersion}</span>
+                    {updateInfo.asset ? <span className="text-[10px] text-muted/70">{updateInfo.asset.name} · {(updateInfo.asset.size / 1048576).toFixed(1)} MB</span> : null}
+                  </div>
+                  {updateInfo.notes ? (
+                    <pre className="mt-2 max-h-[160px] overflow-auto whitespace-pre-wrap rounded-lg bg-surface2/60 p-2.5 text-[10px] leading-relaxed text-muted">{updateInfo.notes.slice(0, 2000)}</pre>
+                  ) : null}
+                  <div className="mt-2 flex items-center gap-2">
+                    <Button variant="primary" size="sm" icon={<Download className="h-3.5 w-3.5" />} loading={updateStarting || updateState?.phase === 'downloading' || updateState?.phase === 'installing'} onClick={() => { void startUpdate(); }}>下载并升级</Button>
+                    <a href={updateInfo.htmlUrl} target="_blank" rel="noreferrer" className="text-[11px] text-accent hover:underline">查看 Release</a>
+                  </div>
+                </div>
+              ) : null}
+              {updateState && updateState.phase !== 'idle' ? (
+                <div className="mt-2">
+                  <div className="flex items-center justify-between text-[10px] text-muted">
+                    <span>{updateState.message || updateState.phase}</span>
+                    <span>{updateState.progress}%</span>
+                  </div>
+                  <ProgressBar value={updateState.progress} tone={updateState.phase === 'error' ? 'danger' : 'accent'} className="mt-1" />
+                  {updateState.error ? <p className="mt-1 text-[10px] text-danger">{updateState.error}</p> : null}
+                </div>
+              ) : null}
+              <div className="mt-2">
+                <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={updateChecking} onClick={() => { void checkUpdate(); }}>检查更新</Button>
+              </div>
             </div>
           </Card>
 
