@@ -33,6 +33,7 @@ import {
   Terminal,
 } from 'lucide-react';
 import { useApp, type ThemeMode } from '../context/AppContext';
+import { useI18n } from '../context/I18nContext';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { formatBytes, formatUptime } from '../lib/format';
@@ -64,6 +65,7 @@ function SettingRow({ title, description, children }: { title: string; descripti
 export function SettingsPage() {
   const { status, refreshStatus, traffic, themeMode, setThemeMode } = useApp();
   const { toast } = useToast();
+  const { t, mode: localeMode, setMode: setLocaleMode } = useI18n();
   const now = useNow(1000);
   const saved = status!.settings;
   const [form, setForm] = useState<Settings>(saved);
@@ -826,7 +828,7 @@ export function SettingsPage() {
                   value={form.mode}
                   onChange={(mode) => setForm((prev) => ({ ...prev, mode }))}
                   size="sm"
-                  options={[{ value: 'rule', label: '规则' }, { value: 'global', label: '全局' }, { value: 'direct', label: '直连' }]}
+                  options={[{ value: 'rule', label: t('mode.rule') }, { value: 'global', label: t('mode.global') }, { value: 'direct', label: t('mode.direct') }]}
                 />
               </SettingRow>
               <SettingRow title="日志级别" description="调试级别会记录更多信息，可能增加日志量。">
@@ -1041,18 +1043,30 @@ export function SettingsPage() {
           <Card>
             <div className="flex items-center gap-2 border-b border-line/8 pb-3">
               <Sun className="h-4 w-4 text-accent" />
-              <h3 className="text-sm font-semibold text-ink">外观</h3>
+              <h3 className="text-sm font-semibold text-ink">{t('theme.appearance')}</h3>
             </div>
             <div className="pt-1">
-              <SettingRow title="主题" description="跟随系统时自动使用飞牛 fnOS 当前主题。">
+              <SettingRow title={t('theme.label')} description={t('theme.description')}>
                 <Segmented<ThemeMode>
                   value={themeMode}
                   onChange={setThemeMode}
                   size="sm"
                   options={[
-                    { value: 'auto', label: '跟随系统', icon: <Monitor className="h-3 w-3" /> },
-                    { value: 'light', label: '浅色', icon: <Sun className="h-3 w-3" /> },
-                    { value: 'dark', label: '深色', icon: <Moon className="h-3 w-3" /> },
+                    { value: 'auto', label: t('theme.auto'), icon: <Monitor className="h-3 w-3" /> },
+                    { value: 'light', label: t('theme.lightShort'), icon: <Sun className="h-3 w-3" /> },
+                    { value: 'dark', label: t('theme.darkShort'), icon: <Moon className="h-3 w-3" /> },
+                  ]}
+                />
+              </SettingRow>
+              <SettingRow title={t('locale.label')} description={t('locale.description')}>
+                <Segmented<string>
+                  value={localeMode}
+                  onChange={(value) => setLocaleMode(value as typeof localeMode)}
+                  size="sm"
+                  options={[
+                    { value: 'auto', label: t('locale.auto'), icon: <Monitor className="h-3 w-3" /> },
+                    { value: 'zh', label: t('locale.zh') },
+                    { value: 'en', label: t('locale.en') },
                   ]}
                 />
               </SettingRow>

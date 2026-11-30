@@ -8,19 +8,12 @@ import { ConfirmDialog, StatusDot } from './ui';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { shortCoreVersion } from '../lib/format';
-
-const stateLabel: Record<string, string> = {
-  running: '运行中',
-  starting: '启动中',
-  restarting: '重启中',
-  stopping: '停止中',
-  stopped: '已停止',
-  error: '异常',
-};
+import { useI18n } from '../context/I18nContext';
 
 export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; onCloseMobile: () => void }) {
   const { status, theme, themeMode, toggleTheme, setThemeMode, refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const [coreBusy, setCoreBusy] = useState(false);
   const [confirmStop, setConfirmStop] = useState(false);
   const coreState = status?.core.state ?? 'starting';
@@ -33,9 +26,9 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
       await api.post(`core/${action}`, undefined, { timeoutMs: 90000 });
       await refreshStatus();
       setConfirmStop(false);
-      toast(action === 'start' ? 'mihomo 内核已启动' : action === 'stop' ? 'mihomo 内核已停止' : 'mihomo 内核已重启', 'success');
+      toast(action === 'start' ? t('core.startDone') : action === 'stop' ? t('core.stopDone') : t('core.restartDone'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '操作失败', 'error');
+      toast(error instanceof Error ? error.message : t('core.actionFailed'), 'error');
     } finally {
       setCoreBusy(false);
     }
@@ -56,7 +49,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
   return (
     <>
       {mobileOpen ? (
-        <button type="button" aria-label="关闭菜单" className="fixed inset-0 z-40 bg-black/45 lg:hidden" onClick={onCloseMobile} />
+        <button type="button" aria-label={t('layout.closeMenu')} className="fixed inset-0 z-40 bg-black/45 lg:hidden" onClick={onCloseMobile} />
       ) : null}
       <aside
         className={cn(
@@ -65,7 +58,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
         )}
       >
         <div className="flex h-10 shrink-0 items-center justify-end px-2 pt-2 lg:hidden">
-          <button type="button" onClick={onCloseMobile} className="rounded p-1.5 text-muted hover:bg-surface2 hover:text-ink" aria-label="关闭菜单">
+          <button type="button" onClick={onCloseMobile} className="rounded p-1.5 text-muted hover:bg-surface2 hover:text-ink" aria-label={t('layout.closeMenu')}>
             <X className="h-4 w-4" />
           </button>
         </div>
@@ -83,7 +76,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
                   className={({ isActive }) => cn('nav-item', isActive && 'nav-item-active')}
                 >
                   <Icon className="h-4 w-4 shrink-0" strokeWidth={1.8} />
-                  <span className="truncate">{item.label}</span>
+                  <span className="truncate">{t(item.labelKey)}</span>
                 </NavLink>
               );
             })}
@@ -93,21 +86,21 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
         <div className="shrink-0 px-2 pb-3 pt-2">
           <div className="flex items-center gap-2 rounded-lg px-2 py-1.5 text-[12px] text-muted">
             <StatusDot tone={tone} pulse={coreState === 'running'} />
-            <span className="truncate">{stateLabel[coreState] ?? coreState}</span>
+            <span className="truncate">{t(`core.${coreState}`)}</span>
             <span className="ml-auto max-w-[90px] truncate font-mono text-[10px] text-muted/70" title={status?.core.version ?? ''}>{shortCoreVersion(status?.core.version)}</span>
           </div>
           <div className="mt-1 flex items-center gap-1 px-1">
             {coreState === 'running' ? (
               <>
-                <button type="button" disabled={coreBusy} onClick={() => setConfirmStop(true)} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-danger/20 hover:bg-danger/5 hover:text-danger disabled:opacity-40" title="停止内核">
+                <button type="button" disabled={coreBusy} onClick={() => setConfirmStop(true)} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-danger/20 hover:bg-danger/5 hover:text-danger disabled:opacity-40" title={t('core.stop')}>
                   {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}停止
                 </button>
-                <button type="button" disabled={coreBusy} onClick={() => { void runCoreAction('restart'); }} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-accent/20 hover:bg-accent/5 hover:text-accent disabled:opacity-40" title="重启内核">
-                  <RotateCw className={cn('h-3 w-3', coreBusy && 'animate-spin')} />重启
+                <button type="button" disabled={coreBusy} onClick={() => { void runCoreAction('restart'); }} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-accent/20 hover:bg-accent/5 hover:text-accent disabled:opacity-40" title={t('core.restart')}>
+                  <RotateCw className={cn('h-3 w-3', coreBusy && 'animate-spin')} />{t('core.restart')}
                 </button>
               </>
             ) : (
-              <button type="button" disabled={coreBusy || ['starting', 'stopping', 'restarting'].includes(coreState)} onClick={() => { void runCoreAction('start'); }} className="flex h-7 w-full items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-success/20 hover:bg-success/5 hover:text-success disabled:opacity-40" title="启动内核">
+              <button type="button" disabled={coreBusy || ['starting', 'stopping', 'restarting'].includes(coreState)} onClick={() => { void runCoreAction('start'); }} className="flex h-7 w-full items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-success/20 hover:bg-success/5 hover:text-success disabled:opacity-40" title={t('core.start')}>
                 {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}启动
               </button>
             )}
@@ -116,19 +109,19 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
             type="button"
             onClick={cycleTheme}
             className="mt-0.5 flex h-8 w-full items-center gap-2 rounded-lg px-2 text-[12px] text-muted transition hover:bg-surface2 hover:text-ink"
-            title={themeMode === 'auto' ? '主题：跟随系统' : themeMode === 'dark' ? '主题：深色' : '主题：浅色'}
+            title={`${t('theme.label')}：${t(`theme.${themeMode}`)}`}
           >
             <ThemeIcon className="h-3.5 w-3.5" />
-            <span>{themeMode === 'auto' ? '跟随系统' : theme === 'dark' ? '深色模式' : '浅色模式'}</span>
+            <span>{themeMode === 'auto' ? t('theme.auto') : t(theme === 'dark' ? 'theme.dark' : 'theme.light')}</span>
           </button>
           <div className="px-2 pt-1 text-[10px] text-muted/50">Momo v{status?.app.version ?? '1.0.0'}</div>
         </div>
       </aside>
       <ConfirmDialog
         open={confirmStop}
-        title="停止内核"
-        message="停止后代理端口将不再监听，所有客户端会立即断开。配置和订阅不会丢失，可以随时重新启动。确定停止吗？"
-        confirmText="停止"
+        title={t('core.stopConfirmTitle')}
+        message={t('core.stopConfirmMessage')}
+        confirmText={t('core.stop')}
         danger
         pending={coreBusy}
         onClose={() => { if (!coreBusy) setConfirmStop(false); }}

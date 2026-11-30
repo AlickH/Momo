@@ -6,12 +6,14 @@ import { Topbar } from './Topbar';
 import { useApp } from '../context/AppContext';
 import { Button, Modal } from './ui';
 import { cn } from '../lib/cn';
+import { useI18n } from '../context/I18nContext';
 
 export function Layout() {
   const { status, statusError, refreshStatus } = useApp();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [retrying, setRetrying] = useState(false);
   const [shortcutsOpen, setShortcutsOpen] = useState(false);
+  const { t } = useI18n();
   const location = useLocation();
   const navigate = useNavigate();
   const prefixRef = useRef(false);
@@ -123,20 +125,20 @@ export function Layout() {
       <Modal open={shortcutsOpen} onClose={() => setShortcutsOpen(false)} title="键盘快捷键" description="按 g 后松开，再按对应字母。">
         <div className="space-y-2 text-[12px]">
           {[
-            ['g o', '概览'],
-            ['g p', '代理'],
-            ['g s', '订阅'],
-            ['g c', '连接'],
-            ['g r', '规则'],
-            ['g f', '配置'],
-            ['g v', '覆写'],
-            ['g d', 'DNS'],
-            ['g t', '拓扑'],
-            ['g m', '地图'],
-            ['g l', '日志'],
-            ['g e', '设置'],
-            ['?', '打开/关闭快捷键'],
-            ['Esc', '关闭弹窗'],
+            ['g o', t('shortcuts.overview')],
+            ['g p', t('shortcuts.proxies')],
+            ['g s', t('shortcuts.profiles')],
+            ['g c', t('shortcuts.connections')],
+            ['g r', t('shortcuts.rules')],
+            ['g f', t('shortcuts.config')],
+            ['g v', t('shortcuts.overrides')],
+            ['g d', t('shortcuts.dns')],
+            ['g t', t('shortcuts.topology')],
+            ['g m', t('shortcuts.earth')],
+            ['g l', t('shortcuts.logs')],
+            ['g e', t('shortcuts.settings')],
+            ['?', t('shortcuts.toggle')],
+            ['Esc', t('shortcuts.closeDialog')],
           ].map(([key, label]) => (
             <div key={key} className="flex items-center justify-between border-b border-line/6 py-1.5 last:border-0">
               <span className="text-muted">{label}</span>

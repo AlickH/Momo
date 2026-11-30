@@ -48,6 +48,7 @@ Momo 以 fnOS Native 进程方式运行：Node.js 后端托管 mihomo、管理�
 - **连接历史**：按来源 IP / 目标 / 进程 / 出站 / 规则聚合本次运行期间关闭的连接。
 - **界面增强**：策略组文件夹/置顶/自定义图标、按名称/节点数/延迟排序、全部折叠、延迟历史柱状图、概览卡片显隐与排序、侧边栏启停内核、键盘快捷键（g o/p/s/c/r/l/m/e、?）。
 - **备份恢复**：导出包含设置和全部订阅内容的 JSON 备份，可在重装后恢复。
+- **界面语言**：简体中文 / English / 跟随系统；导航、外壳、启动页、快捷键与设置页已双语，页面内部文案逐步迁移。
 - **原生外观**：200px 侧边栏、悬浮圆角内容面板、Ant Design 风格配色，自动跟随 fnOS 明暗主题。
 - **权限分层**：应用主进程以 root 管理网络，mihomo 子进程降权到专用 `momo` 用户；控制器默认只监听 `127.0.0.1`，面板仅管理员可访问。
 
@@ -100,8 +101,8 @@ Node.js 后端（Express）
 - 飞牛 fnOS `>= 1.1.3100`（统一网关）
 - 商店依赖 `nodejs_v24`（manifest 中已声明，安装时自动处理）
 - 按设备架构选择 FPK：
-  - x86 设备：`dist/momo_1.0.91_x86.fpk`
-  - ARM 设备：`dist/momo_1.0.91_arm.fpk`
+  - x86 设备：`dist/momo_1.0.92_x86.fpk`
+  - ARM 设备：`dist/momo_1.0.92_arm.fpk`
 
 安装步骤：
 
@@ -144,8 +145,8 @@ node scripts/build.mjs --arch=x86
 产物：
 
 ```text
-dist/momo_1.0.91_x86.fpk
-dist/momo_1.0.91_arm.fpk
+dist/momo_1.0.92_x86.fpk
+dist/momo_1.0.92_arm.fpk
 dist/SHA256SUMS
 ```
 
