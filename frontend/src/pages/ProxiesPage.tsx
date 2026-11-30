@@ -19,11 +19,12 @@ import { usePolling } from '../hooks/usePolling';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
 import { cn } from '../lib/cn';
-import { formatDate, timeAgo } from '../lib/format';
+import { formatDate, formatTimeAgo } from '../lib/format';
 import { Badge, Button, Card, EmptyState, Modal, SearchInput, Skeleton } from '../components/ui';
 import { DelayBadge } from '../components/DelayBadge';
 import { LatencyBars } from '../components/LatencyBars';
 import type { ProxiesData, Provider, ProxyGroup } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 const DEFAULT_TEST_URL = 'http://www.gstatic.com/generate_204';
 const CHUNK_SIZE = 200;
@@ -51,6 +52,7 @@ function GroupCard({
   icon,
   onTogglePin,
   onCycleIcon,
+  t,
 }: {
   group: ProxyGroup;
   data: ProxiesData;
@@ -63,6 +65,7 @@ function GroupCard({
   collapseSignal: number;
   latency: number[];
   pinned: boolean;
+  t: (key: string, vars?: Record<string, string | number>) => string;
   icon: string;
   onTogglePin: (name: string) => void;
   onCycleIcon: (name: string) => void;
@@ -88,7 +91,7 @@ function GroupCard({
         <div className="flex items-start gap-2.5">
           <button
             type="button"
-            title="切换图标"
+            title={t('proxies.changeIcon')}
             onClick={() => onCycleIcon(group.name)}
             className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border border-line/10 bg-surface2 text-[13px] text-muted transition hover:border-accent/20 hover:text-ink"
           >
@@ -98,21 +101,21 @@ function GroupCard({
             <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
               <h3 className="truncate text-[14px] font-semibold text-ink">{group.name}</h3>
               <Badge tone={groupTone(group.type)}>{group.type}</Badge>
-              {group.hidden ? <Badge>隐藏</Badge> : null}
+              {group.hidden ? <Badge>{t('proxies.hidden')}</Badge> : null}
             </div>
             <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-muted">
-              <span className="truncate">当前 · {group.now || '未选择'}</span>
+              <span className="truncate">{t('proxies.current')} · {group.now || t('proxies.notSelected')}</span>
               <DelayBadge delay={currentDelay} pending={isTesting} compact />
               <LatencyBars values={latency} />
               <span className="text-muted/40">·</span>
-              <span>{group.all.length} 节点</span>
+              <span>{t(group.all.length === 1 ? 'proxies.nodeCountOne' : 'proxies.nodeCount', { count: group.all.length })}</span>
             </div>
           </div>
           <Button
             variant="ghost"
             size="icon"
             className={cn('h-7 w-7', pinned && 'text-warning')}
-            title={pinned ? '取消置顶' : '置顶策略组'}
+            title={pinned ? t('proxies.unpin') : t('proxies.pin')}
             onClick={() => onTogglePin(group.name)}
           >
             <Star className={cn('h-3.5 w-3.5', pinned && 'fill-current')} />
@@ -121,7 +124,7 @@ function GroupCard({
             variant="ghost"
             size="icon"
             className="h-7 w-7"
-            title="测试该组全部节点"
+            title={t('proxies.testGroup')}
             loading={isTesting}
             onClick={() => onTestGroup(group)}
           >
@@ -169,7 +172,7 @@ function GroupCard({
                 <DelayBadge delay={delay} compact />
                 <button
                   type="button"
-                  title={`测试 ${node.name}`}
+                  title={t('proxies.testNode', { name: node.name })}
                   onClick={(event) => {
                     event.stopPropagation();
                     onTestNode(node.name);
@@ -183,7 +186,7 @@ function GroupCard({
           );
         })}
         {nodes.length === 0 ? (
-          <div className="col-span-full px-3 py-5 text-center text-[12px] text-muted">没有匹配的节点</div>
+          <div className="col-span-full px-3 py-5 text-center text-[12px] text-muted">{t('proxies.noMatchingNodes')}</div>
         ) : null}
       </div>
       {nodes.length > 12 && !normalized ? (
@@ -193,7 +196,7 @@ function GroupCard({
           className="flex w-full items-center justify-center gap-1 border-t border-line/8 py-2 text-[11px] text-muted transition hover:bg-surface2/50 hover:text-ink"
         >
           {expanded ? <ChevronUp className="h-3 w-3" /> : <ChevronDown className="h-3 w-3" />}
-          {expanded ? '收起' : `展开全部 ${nodes.length} 个节点`}
+          {expanded ? t('proxies.collapse') : t('proxies.expandAll', { count: nodes.length })}
         </button>
       ) : null}
     </Card>
@@ -203,6 +206,7 @@ function GroupCard({
 export function ProxiesPage() {
   const { status, refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const proxies = usePolling<ProxiesData>(() => api.get('proxies'), 5000);
   const providers = usePolling<{ providers: Provider[] }>(() => api.get('providers'), 15000);
   const [query, setQuery] = useState('');
@@ -373,9 +377,9 @@ export function ProxiesPage() {
       }, { timeoutMs: 30000 });
       applyDelays(result.results);
       const { ok, total } = summarize(result.results);
-      toast(`${group.name} 测速完成：${ok}/${total} 个节点可用`, ok > 0 ? 'success' : 'info');
+      toast(t('proxies.groupTestDone', { group: group.name, ok, total }), ok > 0 ? 'success' : 'info');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '测速失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.testFailed'), 'error');
     } finally {
       setTesting(null);
     }
@@ -396,9 +400,9 @@ export function ProxiesPage() {
         applyDelays(merged);
       }
       const { ok, total } = summarize(merged);
-      toast(`测速完成：${ok}/${total} 个节点可用`, ok > 0 ? 'success' : 'info');
+      toast(t('proxies.testDone', { ok, total }), ok > 0 ? 'success' : 'info');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '测速失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.testFailed'), 'error');
     }
   };
 
@@ -413,9 +417,9 @@ export function ProxiesPage() {
       }, { timeoutMs: 60000 });
       applyDelays(result.results);
       const delay = result.results[name];
-      toast(delay > 0 ? `${name}：${delay}ms` : `${name}：测速失败`, delay > 0 ? 'success' : 'error');
+      toast(delay > 0 ? `${name}: ${delay}ms` : t('proxies.testNodeFailed', { name }), delay > 0 ? 'success' : 'error');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '测速失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.testFailed'), 'error');
     } finally {
       setTesting(null);
     }
@@ -452,7 +456,7 @@ export function ProxiesPage() {
     try {
       await Promise.all(workers);
       const { ok, total } = summarize(merged);
-      toast(`全部测速完成：${ok}/${total} 个节点可用${failedGroups ? `，${failedGroups} 个策略组失败` : ''}`, ok > 0 ? 'success' : 'info');
+      toast(failedGroups ? t('proxies.testAllPartial', { ok, total, failed: failedGroups }) : t('proxies.testAllDone', { ok, total }), ok > 0 ? 'success' : 'info');
     } finally {
       setTesting(null);
     }
@@ -471,7 +475,7 @@ export function ProxiesPage() {
       await proxies.refresh();
     } catch (error) {
       if (previous) proxies.mutate(previous);
-      toast(error instanceof Error ? error.message : '切换节点失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.selectFailed'), 'error');
     } finally {
       setSelecting(null);
     }
@@ -482,9 +486,9 @@ export function ProxiesPage() {
     try {
       await api.post('providers/update', { name: provider.name }, { timeoutMs: 60000 });
       await Promise.all([providers.refresh(), proxies.refresh()]);
-      toast(`已更新 ${provider.name}`, 'success');
+      toast(t('proxies.providerUpdated', { name: provider.name }), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.providerUpdateFailed'), 'error');
     } finally {
       setProviderBusy(null);
     }
@@ -496,10 +500,10 @@ export function ProxiesPage() {
       const result = await api.post<{ results: { name: string; ok: boolean; error?: string }[] }>('providers/update-all', undefined, { timeoutMs: 180000 });
       await Promise.all([providers.refresh(), proxies.refresh()]);
       const failed = result.results.filter((item) => !item.ok);
-      if (failed.length) toast(`更新完成，${failed.length} 个提供者失败`, 'error');
-      else toast(`已更新 ${result.results.length} 个代理提供者`, 'success');
+      if (failed.length) toast(t('proxies.providerUpdatePartial', { count: failed.length }), 'error');
+      else toast(t('proxies.providerUpdatedCount', { count: result.results.length }), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '全部更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.updateAllFailed'), 'error');
     } finally {
       setUpdatingAllProviders(false);
     }
@@ -510,9 +514,9 @@ export function ProxiesPage() {
     try {
       await api.post('providers/healthcheck', { name: provider.name }, { timeoutMs: 90000 });
       await Promise.all([providers.refresh(), proxies.refresh()]);
-      toast(`已完成 ${provider.name} 健康检查`, 'success');
+      toast(t('proxies.healthDone', { name: provider.name }), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '健康检查失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.healthFailed'), 'error');
     } finally {
       setProviderBusy(null);
     }
@@ -523,9 +527,9 @@ export function ProxiesPage() {
     try {
       await api.post('core/restart', undefined, { timeoutMs: 60000 });
       await refreshStatus();
-      toast('内核已重启', 'success');
+      toast(t('proxies.coreRestarted'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '重启失败', 'error');
+      toast(error instanceof Error ? error.message : t('proxies.restartFailed'), 'error');
     } finally {
       setRestarting(false);
     }
@@ -548,6 +552,7 @@ export function ProxiesPage() {
       icon={prefs.icons[group.name] ?? ''}
       onTogglePin={togglePin}
       onCycleIcon={cycleIcon}
+          t={t}
     />
   );
 
@@ -561,9 +566,9 @@ export function ProxiesPage() {
       <Card className="p-8">
         <EmptyState
           icon={<ServerCog className="h-5 w-5" />}
-          title="mihomo 还没有运行"
-          description="启动内核后才能读取策略组和节点。"
-          action={<Button variant="primary" loading={restarting} onClick={restart}>启动内核</Button>}
+          title={t('proxies.coreNotRunning')}
+          description={t('proxies.coreNotRunningHint')}
+          action={<Button variant="primary" loading={restarting} onClick={restart}>{t('core.start')}</Button>}
         />
       </Card>
     );
@@ -572,17 +577,17 @@ export function ProxiesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-col gap-2.5 sm:flex-row sm:flex-nowrap sm:items-center">
-        <SearchInput value={query} onChange={setQuery} placeholder="搜索策略组或节点" className="w-full sm:min-w-[150px] sm:max-w-[340px] sm:flex-1" />
+        <SearchInput value={query} onChange={setQuery} placeholder={t('proxies.searchPlaceholder')} className="w-full sm:min-w-[150px] sm:max-w-[340px] sm:flex-1" />
         <div className="flex flex-wrap items-center gap-2 sm:ml-auto sm:flex-nowrap">
           <span className="hidden text-[11px] text-muted md:inline">
-            {groups.length} 策略组 · {realNodeCount} 节点
+            {t('proxies.groupCount', { groups: groups.length, nodes: realNodeCount })}
           </span>
           <Button
             variant="ghost"
             size="sm"
             icon={<Folder className="h-3.5 w-3.5" />}
             onClick={() => setFoldersOpen(true)}
-          >文件夹</Button>
+          >{t('proxies.folders')}</Button>
           <select
             value={sortMode}
             onChange={(event) => {
@@ -591,17 +596,17 @@ export function ProxiesPage() {
             }}
             className="focus-ring h-8 rounded-lg border border-line/10 bg-surface2 px-2 text-[11px] text-ink"
           >
-            <option value="default">配置顺序</option>
-            <option value="name">按名称</option>
-            <option value="nodes">按节点数</option>
-            <option value="delay">按当前延迟</option>
+            <option value="default">{t('proxies.sortDefault')}</option>
+            <option value="name">{t('proxies.sortName')}</option>
+            <option value="nodes">{t('proxies.sortNodes')}</option>
+            <option value="delay">{t('proxies.sortDelay')}</option>
           </select>
           <Button
             variant="ghost"
             size="sm"
             icon={<ChevronsUpDown className="h-3.5 w-3.5" />}
             onClick={() => setCollapseSignal((value) => value + 1)}
-          >全部折叠</Button>
+          >{t('proxies.collapseAll')}</Button>
           <Button
             variant="secondary"
             size="sm"
@@ -609,14 +614,14 @@ export function ProxiesPage() {
             loading={testing === '__all__'}
             disabled={!running || (groups.length === 0 && flat.length === 0)}
             onClick={() => { void testAll(); }}
-          >全部测速</Button>
+          >{t('proxies.testAll')}</Button>
           <Button
             variant="ghost"
             size="sm"
             icon={<RefreshCw className="h-3.5 w-3.5" />}
             loading={proxies.refreshing}
             onClick={() => { void proxies.refresh(); void providers.refresh(); }}
-          >刷新</Button>
+          >{t('common.refresh')}</Button>
         </div>
       </div>
 
@@ -668,7 +673,7 @@ export function ProxiesPage() {
             </div>
           )}
           {filteredGroups.length === 0 ? (
-            <Card><EmptyState icon={<SearchX className="h-5 w-5" />} title="没有匹配的策略组" description={`没有找到包含 “${query}” 的策略组或节点。`} action={<Button size="sm" onClick={() => setQuery('')}>清除搜索</Button>} /></Card>
+            <Card><EmptyState icon={<SearchX className="h-5 w-5" />} title={t('proxies.noMatchingGroups')} description={t('proxies.noMatchingHint', { query })} action={<Button size="sm" onClick={() => setQuery('')}>清除搜索</Button>} /></Card>
           ) : null}
         </>
       ) : flat.length > 0 ? (
@@ -687,8 +692,8 @@ export function ProxiesPage() {
         <Card>
           <EmptyState
             icon={<Layers className="h-5 w-5" />}
-            title="还没有可用的代理"
-            description="当前配置中没有策略组或节点。前往订阅页面添加一个配置。"
+            title={t('proxies.emptyGroups')}
+            description={t('proxies.emptyGroupsHint')}
             action={<Link to="/profiles"><Button variant="primary" size="sm">管理订阅</Button></Link>}
           />
         </Card>
@@ -697,10 +702,10 @@ export function ProxiesPage() {
       {providers.data && providers.data.providers.filter((provider) => provider.vehicleType !== 'Compatible').length > 0 ? (
         <div>
           <div className="mb-2 mt-6 flex items-center justify-between">
-            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">代理提供者</h3>
+            <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('proxies.providers')}</h3>
             <div className="flex items-center gap-2">
-              <span className="text-[11px] text-muted/80">{providers.data.providers.length} 个</span>
-              <Button variant="ghost" size="sm" className="h-7 px-2 text-[10px]" loading={updatingAllProviders} onClick={() => { void updateAllProviders(); }}>全部更新</Button>
+              <span className="text-[11px] text-muted/80">{providers.data.providers.length}</span>
+              <Button variant="ghost" size="sm" className="h-7 px-2 text-[10px]" loading={updatingAllProviders} onClick={() => { void updateAllProviders(); }}>{t('proxies.updateAll')}</Button>
             </div>
           </div>
           <div className="grid gap-2 sm:grid-cols-2 xl:grid-cols-3">
@@ -709,18 +714,18 @@ export function ProxiesPage() {
                 <span className="flex h-8 w-8 items-center justify-center rounded-lg border border-line/10 bg-surface2 text-muted"><ServerCog className="h-4 w-4" /></span>
                 <div className="min-w-0 flex-1">
                   <div className="truncate text-[12px] font-medium text-ink">{provider.name}</div>
-                  <div className="mt-0.5 text-[10px] text-muted">{provider.vehicleType || provider.type} · {provider.count} 节点 · {provider.updatedAt ? timeAgo(provider.updatedAt) : '未知更新'}</div>
+                  <div className="mt-0.5 text-[10px] text-muted">{provider.vehicleType || provider.type} · {t(provider.count === 1 ? 'proxies.nodeCountOne' : 'proxies.nodeCount', { count: provider.count })} · {provider.updatedAt ? formatTimeAgo(provider.updatedAt, t) : t('proxies.unknownUpdate')}</div>
                 </div>
                 <Button
                   variant="ghost" size="sm" className="h-7 px-2 text-[11px]"
                   loading={providerBusy === `update:${provider.name}`}
                   onClick={() => { void updateProvider(provider); }}
-                >更新</Button>
+                >{t('proxies.update')}</Button>
                 <Button
                   variant="ghost" size="sm" className="h-7 px-2 text-[11px]"
                   loading={providerBusy === `health:${provider.name}`}
                   onClick={() => { void healthcheckProvider(provider); }}
-                >测速</Button>
+                >{t('proxies.test')}</Button>
               </div>
             ))}
           </div>
@@ -728,23 +733,23 @@ export function ProxiesPage() {
       ) : null}
 
       <div className="flex flex-wrap items-center justify-between gap-2 px-1 text-[11px] text-muted/70">
-        <span>{selecting ? `正在切换到 ${selecting}…` : '节点选择会立即生效，并写入 mihomo 的缓存。'}</span>
-        <span>更新于 {formatDate(proxies.lastUpdated ?? undefined)}</span>
+        <span>{selecting ? t('proxies.selecting', { name: selecting }) : t('proxies.selectHint')}</span>
+        <span>{t('proxies.updatedAt', { time: formatDate(proxies.lastUpdated ?? undefined) })}</span>
       </div>
 
-      <Modal open={foldersOpen} onClose={() => setFoldersOpen(false)} title="策略组文件夹" description="把策略组放进文件夹，保存在浏览器本地。">
+      <Modal open={foldersOpen} onClose={() => setFoldersOpen(false)} title={t('proxies.folderTitle')} description={t('proxies.folderDescription')}>
         <div className="space-y-4">
           <div className="flex gap-2">
             <input
               value={newFolder}
               onChange={(event) => setNewFolder(event.target.value)}
-              placeholder="新文件夹名称"
+              placeholder={t('proxies.folderPlaceholder')}
               className="focus-ring h-9 min-w-0 flex-1 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
             />
-            <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={addFolder}>添加</Button>
+            <Button variant="primary" size="sm" icon={<Plus className="h-3.5 w-3.5" />} onClick={addFolder}>{t('proxies.addFolder')}</Button>
           </div>
           {folders.length === 0 ? (
-            <p className="text-[12px] text-muted">还没有文件夹</p>
+            <p className="text-[12px] text-muted">{t('proxies.noFolders')}</p>
           ) : (
             <div className="space-y-1">
               {folders.map((folder) => (
@@ -765,7 +770,7 @@ export function ProxiesPage() {
                   onChange={(event) => assignFolder(group.name, event.target.value)}
                   className="focus-ring h-7 rounded-lg border border-line/10 bg-surface2 px-1.5 text-[10px] text-ink"
                 >
-                  <option value="">不归类</option>
+                  <option value="">{t('proxies.ungrouped')}</option>
                   {folders.map((folder) => <option key={folder.id} value={folder.id}>{folder.name}</option>)}
                 </select>
               </div>

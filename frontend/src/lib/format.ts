@@ -70,6 +70,22 @@ export function timeAgo(timestamp: number | string | null | undefined, now = Dat
   return formatDate(value);
 }
 
+export function formatTimeAgo(
+  timestamp: number | string | null | undefined,
+  t: (key: string, vars?: Record<string, string | number>) => string,
+  now = Date.now(),
+): string {
+  if (!timestamp) return '—';
+  const value = typeof timestamp === 'string' ? new Date(timestamp).getTime() : timestamp;
+  if (!Number.isFinite(value)) return '—';
+  const diff = Math.max(0, now - value) / 1000;
+  if (diff < 60) return t('time.justNow');
+  if (diff < 3600) return t('time.minutesAgo', { count: Math.floor(diff / 60) });
+  if (diff < 86400) return t('time.hoursAgo', { count: Math.floor(diff / 3600) });
+  if (diff < 86400 * 30) return t('time.daysAgo', { count: Math.floor(diff / 86400) });
+  return formatDate(value);
+}
+
 export function formatExpiry(expireSeconds: number): { text: string; expired: boolean; days: number } {
   if (!expireSeconds) return { text: '长期有效', expired: false, days: Number.POSITIVE_INFINITY };
   const expire = expireSeconds * 1000;

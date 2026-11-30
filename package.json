@@ -1,6 +1,6 @@
 {
   "name": "momo",
-  "version": "1.0.92",
+  "version": "1.0.93",
   "private": true,
   "description": "Mihomo proxy app for fnOS",
   "scripts": {

@@ -111,7 +111,7 @@ export function Layout() {
                       ? 'mihomo 已停止，可在概览或设置中重新启动'
                       : 'mihomo 正在启动'}
             </span>
-            <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3 w-3" />} loading={retrying} onClick={retry} className="h-6 px-2 text-[11px]">刷新</Button>
+            <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3 w-3" />} loading={retrying} onClick={retry} className="h-6 px-2 text-[11px]">{t('common.refresh')}</Button>
           </div>
         ) : null}
         <main ref={mainRef} className="scrollbar-thin flex-1 overflow-y-auto">

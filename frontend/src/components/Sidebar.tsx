@@ -93,7 +93,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
             {coreState === 'running' ? (
               <>
                 <button type="button" disabled={coreBusy} onClick={() => setConfirmStop(true)} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-danger/20 hover:bg-danger/5 hover:text-danger disabled:opacity-40" title={t('core.stop')}>
-                  {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}停止
+                  {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Square className="h-3 w-3" />}{t('core.stop')}
                 </button>
                 <button type="button" disabled={coreBusy} onClick={() => { void runCoreAction('restart'); }} className="flex h-7 flex-1 items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-accent/20 hover:bg-accent/5 hover:text-accent disabled:opacity-40" title={t('core.restart')}>
                   <RotateCw className={cn('h-3 w-3', coreBusy && 'animate-spin')} />{t('core.restart')}
@@ -101,7 +101,7 @@ export function Sidebar({ mobileOpen, onCloseMobile }: { mobileOpen: boolean; on
               </>
             ) : (
               <button type="button" disabled={coreBusy || ['starting', 'stopping', 'restarting'].includes(coreState)} onClick={() => { void runCoreAction('start'); }} className="flex h-7 w-full items-center justify-center gap-1 rounded-md border border-line/10 text-[10px] text-muted transition hover:border-success/20 hover:bg-success/5 hover:text-success disabled:opacity-40" title={t('core.start')}>
-                {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}启动
+                {coreBusy ? <Loader2 className="h-3 w-3 animate-spin" /> : <Play className="h-3 w-3" />}{t('core.start')}
               </button>
             )}
           </div>

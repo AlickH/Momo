@@ -19,20 +19,23 @@ import { useApp } from '../context/AppContext';
 import { usePolling } from '../hooks/usePolling';
 import { api } from '../lib/api';
 import { useToast } from '../context/ToastContext';
-import { formatBytes, formatDate, formatExpiry, percent, timeAgo } from '../lib/format';
+import { formatBytes, formatDate, formatExpiry, formatTimeAgo, percent } from '../lib/format';
 import { Badge, Button, Card, ConfirmDialog, CopyButton, EmptyState, Modal, ProgressBar, Skeleton } from '../components/ui';
 import { cn } from '../lib/cn';
 import type { Profile, Provider } from '../types';
+import { useI18n } from '../context/I18nContext';
 
 type AddTab = 'url' | 'content';
 
 function SourceBadge({ profile }: { profile: Profile }) {
+  const { t } = useI18n();
   return profile.source === 'url'
-    ? <Badge tone="info"><Link2 className="h-2.5 w-2.5" /> 订阅链接</Badge>
-    : <Badge tone="neutral"><FileCode2 className="h-2.5 w-2.5" /> 本地配置</Badge>;
+    ? <Badge tone="info"><Link2 className="h-2.5 w-2.5" /> {t('profiles.sourceUrl')}</Badge>
+    : <Badge tone="neutral"><FileCode2 className="h-2.5 w-2.5" /> {t('profiles.sourceFile')}</Badge>;
 }
 
 function SubscriptionMeter({ profile }: { profile: Profile }) {
+  const { t } = useI18n();
   const info = profile.subscription;
   if (!info) return null;
   const used = info.upload + info.download;
@@ -41,13 +44,13 @@ function SubscriptionMeter({ profile }: { profile: Profile }) {
   return (
     <div className="mt-3">
       <div className="flex items-center justify-between text-[11px]">
-        <span className="text-muted">已用 {formatBytes(used)}</span>
-        <span className="text-muted">{info.total ? `共 ${formatBytes(info.total)}` : '流量未知'}</span>
+        <span className="text-muted">{t('profiles.used', { used: formatBytes(used) })}</span>
+        <span className="text-muted">{info.total ? t('profiles.totalOf', { total: formatBytes(info.total) }) : t('profiles.trafficUnknown')}</span>
       </div>
       <ProgressBar value={pct} tone={pct > 90 ? 'danger' : pct > 70 ? 'warning' : 'accent'} className="mt-1.5" />
       <div className="mt-1.5 flex items-center justify-between text-[11px]">
         <span className="text-muted/70">{info.total ? `${pct.toFixed(1)}%` : '—'}</span>
-        <span className={cn(expiry.expired ? 'text-danger' : 'text-muted/70')}>{expiry.text}</span>
+        <span className={cn(expiry.expired ? 'text-danger' : 'text-muted/70')}>{t(expiry.expired ? 'profiles.expired' : 'profiles.daysLeft', { days: expiry.days })}</span>
       </div>
     </div>
   );
@@ -56,6 +59,7 @@ function SubscriptionMeter({ profile }: { profile: Profile }) {
 export function ProfilesPage() {
   const { status, refreshStatus } = useApp();
   const { toast } = useToast();
+  const { t } = useI18n();
   const profiles = usePolling<{ profiles: Profile[] }>(() => api.get('profiles'), 10000);
   const providers = usePolling<{ providers: Provider[] }>(() => api.get('providers'), 15000);
   const [addOpen, setAddOpen] = useState(false);
@@ -95,11 +99,11 @@ export function ProfilesPage() {
 
   const submit = async () => {
     if (tab === 'url' && !url.trim()) {
-      toast('请输入订阅地址', 'error');
+      toast(t('profiles.noSubscriptionUrl'), 'error');
       return;
     }
     if (tab === 'content' && !content.trim()) {
-      toast('请粘贴或导入配置内容', 'error');
+      toast(t('profiles.noContent'), 'error');
       return;
     }
     setSubmitting(true);
@@ -111,10 +115,10 @@ export function ProfilesPage() {
       await Promise.all([profiles.refresh(), refreshStatus()]);
       setAddOpen(false);
       resetForm();
-      toast('配置已添加', 'success');
+      toast(t('profiles.addDone'), 'success');
     } catch (error) {
       await Promise.all([profiles.refresh(), refreshStatus()]);
-      toast(error instanceof Error ? error.message : '添加失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.addFailed'), 'error');
     } finally {
       setSubmitting(false);
     }
@@ -133,12 +137,12 @@ export function ProfilesPage() {
       if (failed.length) {
         toast(`更新完成，${failed.length} 个订阅失败：${failed.map((item) => item.name).join('、')}`, 'error');
       } else if (result.results.length) {
-        toast(`已更新 ${result.results.length} 个订阅`, 'success');
+        toast(t('profiles.updatedCount', { count: result.results.length }), 'success');
       } else {
-        toast('没有可更新的订阅链接', 'info');
+        toast(t('profiles.nothingToUpdate'), 'info');
       }
     } catch (error) {
-      toast(error instanceof Error ? error.message : '全部更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.updateAllFailed'), 'error');
     } finally {
       setUpdatingAll(false);
     }
@@ -149,9 +153,9 @@ export function ProfilesPage() {
     try {
       await api.post(`profiles/${profile.id}/activate`, undefined, { timeoutMs: 120000 });
       await Promise.all([profiles.refresh(), refreshStatus()]);
-      toast(`已启用 ${profile.name}`, 'success');
+      toast(t('profiles.activated', { name: profile.name }), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '启用失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.activateFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -162,9 +166,9 @@ export function ProfilesPage() {
     try {
       await api.post(`profiles/${profile.id}/update`, undefined, { timeoutMs: 120000 });
       await Promise.all([profiles.refresh(), refreshStatus()]);
-      toast(`${profile.name} 已更新`, 'success');
+      toast(t('profiles.updated', { name: profile.name }), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '更新失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.updateFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -176,10 +180,10 @@ export function ProfilesPage() {
     try {
       await api.delete(`profiles/${deleteTarget.id}`);
       await Promise.all([profiles.refresh(), refreshStatus()]);
-      toast('配置已删除', 'success');
+      toast(t('profiles.deleted'), 'success');
       setDeleteTarget(null);
     } catch (error) {
-      toast(error instanceof Error ? error.message : '删除失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.deleteFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -193,7 +197,7 @@ export function ProfilesPage() {
       const result = await api.get<{ content: string }>(`profiles/${profile.id}/content`);
       setViewContent(result.content);
     } catch (error) {
-      toast(error instanceof Error ? error.message : '读取配置失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.readFailed'), 'error');
     } finally {
       setViewLoading(false);
     }
@@ -221,9 +225,9 @@ export function ProfilesPage() {
       await api.patch(`profiles/${uaTarget.id}`, { userAgent: uaValue.trim() || 'clash.meta' });
       await profiles.refresh();
       setUaTarget(null);
-      toast('User-Agent 已保存，下次更新订阅生效', 'success');
+      toast(t('profiles.uaSaved'), 'success');
     } catch (error) {
-      toast(error instanceof Error ? error.message : '保存 User-Agent 失败', 'error');
+      toast(error instanceof Error ? error.message : t('profiles.uaSaveFailed'), 'error');
     } finally {
       setBusy(null);
     }
@@ -232,7 +236,7 @@ export function ProfilesPage() {
   const onFile = async (file: File | undefined) => {
     if (!file) return;
     if (file.size > 8 * 1024 * 1024) {
-      toast('配置文件不能超过 8 MB', 'error');
+      toast(t('profiles.fileTooLarge'), 'error');
       return;
     }
     const text = await file.text();
@@ -243,11 +247,11 @@ export function ProfilesPage() {
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <p className="text-[12px] text-muted">支持 Clash / mihomo YAML 订阅，启用后热加载到内核。</p>
+        <p className="text-[12px] text-muted">{t('profiles.intro')}</p>
         <div className="flex items-center gap-2">
-          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={profiles.refreshing} onClick={() => { void profiles.refresh(); }}>刷新</Button>
-          <Button variant="secondary" size="sm" icon={<CloudDownload className="h-3.5 w-3.5" />} loading={updatingAll} disabled={!hasUrlProfiles} onClick={() => { void updateAll(); }}>全部更新</Button>
-          <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>添加订阅</Button>
+          <Button variant="ghost" size="sm" icon={<RefreshCw className="h-3.5 w-3.5" />} loading={profiles.refreshing} onClick={() => { void profiles.refresh(); }}>{t('common.refresh')}</Button>
+          <Button variant="secondary" size="sm" icon={<CloudDownload className="h-3.5 w-3.5" />} loading={updatingAll} disabled={!hasUrlProfiles} onClick={() => { void updateAll(); }}>{t('profiles.updateAll')}</Button>
+          <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>{t('profiles.addSubscription')}</Button>
         </div>
       </div>
 
@@ -258,24 +262,24 @@ export function ProfilesPage() {
               <div className="flex flex-wrap items-center gap-2">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl border border-accent/25 bg-accent/10 text-accent"><Layers className="h-4.5 w-4.5" /></span>
                 <h3 className="text-base font-semibold text-ink">{active.name}</h3>
-                <Badge tone="accent"><CheckCircle2 className="h-2.5 w-2.5" /> 正在使用</Badge>
-                <span className="text-[11px] text-muted">{timeAgo(active.updatedAt)}更新</span>
+                <Badge tone="accent"><CheckCircle2 className="h-2.5 w-2.5" /> {t('profiles.inUse')}</Badge>
+                <span className="text-[11px] text-muted">{t('profiles.updatedAgo', { time: formatTimeAgo(active.updatedAt, t) })}</span>
               </div>
               <div className="mt-4 max-w-md"><SubscriptionMeter profile={active} /></div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <SourceBadge profile={active} />
-              <Button variant="secondary" size="sm" icon={<Eye className="h-3.5 w-3.5" />} onClick={() => { void view(active); }}>查看</Button>
+              <Button variant="secondary" size="sm" icon={<Eye className="h-3.5 w-3.5" />} onClick={() => { void view(active); }}>{t('profiles.view')}</Button>
               {active.source === 'url' ? (
-                <Button variant="primary" size="sm" icon={<CloudDownload className="h-3.5 w-3.5" />} loading={busy === `update:${active.id}`} onClick={() => { void update(active); }}>更新订阅</Button>
+                <Button variant="primary" size="sm" icon={<CloudDownload className="h-3.5 w-3.5" />} loading={busy === `update:${active.id}`} onClick={() => { void update(active); }}>{t('profiles.updateSub')}</Button>
               ) : null}
             </div>
           </div>
           <div className="relative mt-4 grid grid-cols-2 gap-3 border-t border-line/10 pt-4 sm:grid-cols-4">
-            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">代理节点</div><div className="mt-1 text-sm text-ink">{active.proxyCount}</div></div>
-            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">提供者</div><div className="mt-1 text-sm text-ink">{active.providerCount}</div></div>
-            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">来源</div><div className="mt-1 text-sm text-ink">{active.source === 'url' ? '订阅链接' : '本地文件'}</div></div>
-            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">最近更新</div><div className="mt-1 text-sm text-ink">{formatDate(active.updatedAt)}</div></div>
+            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">{t('profiles.proxyNodes')}</div><div className="mt-1 text-sm text-ink">{active.proxyCount}</div></div>
+            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">{t('profiles.providers')}</div><div className="mt-1 text-sm text-ink">{active.providerCount}</div></div>
+            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">{t('profiles.source')}</div><div className="mt-1 text-sm text-ink">{t(active.source === 'url' ? 'profiles.sourceUrl' : 'profiles.sourceFile')}</div></div>
+            <div><div className="text-[10px] uppercase tracking-[0.14em] text-muted/60">{t('profiles.lastUpdate')}</div><div className="mt-1 text-sm text-ink">{formatDate(active.updatedAt)}</div></div>
           </div>
         </div>
       ) : (
@@ -284,11 +288,11 @@ export function ProfilesPage() {
             <div className="flex items-center gap-3">
               <span className="flex h-10 w-10 items-center justify-center rounded-xl border border-line/10 bg-surface2 text-muted"><Upload className="h-4 w-4" /></span>
               <div>
-                <p className="text-sm font-medium text-ink">还没有启用配置</p>
-                <p className="mt-0.5 text-[12px] text-muted">添加第一个订阅，Momo 会自动启用并加载到 mihomo。</p>
+                <p className="text-sm font-medium text-ink">{t('profiles.noActiveTitle')}</p>
+                <p className="mt-0.5 text-[12px] text-muted">{t('profiles.noActiveDesc')}</p>
               </div>
             </div>
-            <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>添加订阅</Button>
+            <Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>{t('profiles.addSubscription')}</Button>
           </div>
         </div>
       )}
@@ -297,12 +301,12 @@ export function ProfilesPage() {
         <Card>
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div>
-              <h3 className="text-sm font-semibold text-ink">订阅流量</h3>
-              <p className="mt-0.5 text-[12px] text-muted">来自各 provider 的 subscription-info</p>
+              <h3 className="text-sm font-semibold text-ink">{t('profiles.trafficTitle')}</h3>
+              <p className="mt-0.5 text-[12px] text-muted">{t('profiles.trafficDesc')}</p>
             </div>
             {trafficTotal.total > 0 ? (
               <span className="text-[11px] text-muted">
-                已用 {formatBytes(trafficTotal.used)} / {formatBytes(trafficTotal.total)}
+                {t('profiles.usedOf', { used: formatBytes(trafficTotal.used), total: formatBytes(trafficTotal.total) })}
               </span>
             ) : null}
           </div>
@@ -331,8 +335,8 @@ export function ProfilesPage() {
       ) : null}
 
       <div className="flex items-center justify-between pt-1">
-        <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">全部配置</h3>
-        <span className="text-[11px] text-muted/60">{items.length} 个</span>
+        <h3 className="text-xs font-semibold uppercase tracking-[0.16em] text-muted">{t('profiles.allProfiles')}</h3>
+        <span className="text-[11px] text-muted/60">{t('profiles.countItems', { count: items.length })}</span>
       </div>
 
       {profiles.loading && items.length === 0 ? (
@@ -341,9 +345,9 @@ export function ProfilesPage() {
         <Card>
           <EmptyState
             icon={<Layers className="h-5 w-5" />}
-            title="从一个订阅开始"
-            description="粘贴机场订阅链接，或导入已有的 Clash / mihomo YAML 配置。启用后即可在代理页选择节点。"
-            action={<Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>添加配置</Button>}
+            title={t('profiles.emptyTitle')}
+            description={t('profiles.emptyDesc')}
+            action={<Button variant="primary" size="sm" icon={<Plus className="h-4 w-4" />} onClick={() => setAddOpen(true)}>{t('profiles.addProfile')}</Button>}
           />
         </Card>
       ) : (
@@ -357,32 +361,32 @@ export function ProfilesPage() {
                 <div className="min-w-0 flex-1">
                   <div className="flex items-center gap-2">
                     <h4 className="truncate text-[14px] font-medium text-ink">{profile.name}</h4>
-                    {profile.active ? <Badge tone="accent">使用中</Badge> : null}
+                    {profile.active ? <Badge tone="accent">{t('profiles.using')}</Badge> : null}
                     <span className="ml-auto shrink-0"><SourceBadge profile={profile} /></span>
                   </div>
                 </div>
               </div>
               <div className="mt-3 flex items-center gap-3 rounded-lg border border-line/6 bg-surface2/35 px-2.5 py-2 text-[11px] text-muted">
                 <CalendarClock className="h-3 w-3" />
-                <span className="truncate">{profile.source === 'url' ? (profile.url || '订阅链接') : '本地粘贴配置'}</span>
+                <span className="truncate">{profile.source === 'url' ? (profile.url || t('profiles.sourceUrl')) : t('profiles.localPaste')}</span>
               </div>
               <SubscriptionMeter profile={profile} />
               <div className="mt-3 flex items-center justify-between gap-2 border-t border-line/8 pt-3">
-                <span className="text-[10px] text-muted/60">{timeAgo(profile.updatedAt)}更新</span>
+                <span className="text-[10px] text-muted/60">{t('profiles.updatedAgo', { time: formatTimeAgo(profile.updatedAt, t) })}</span>
                 <div className="flex items-center gap-0.5">
                   {!profile.active ? (
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `activate:${profile.id}`} onClick={() => { void activate(profile); }}>启用</Button>
+                    <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `activate:${profile.id}`} onClick={() => { void activate(profile); }}>{t('common.enable')}</Button>
                   ) : null}
                   {profile.source === 'url' ? (
                     <>
                       <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={() => openUserAgent(profile)}>UA</Button>
-                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `update:${profile.id}`} onClick={() => { void update(profile); }}>更新</Button>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `update:${profile.id}`} onClick={() => { void update(profile); }}>{t('common.update')}</Button>
                     </>
                   ) : null}
-                  <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" icon={<Eye className="h-3 w-3" />} onClick={() => { void view(profile); }}>查看</Button>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" icon={<Eye className="h-3 w-3" />} onClick={() => { void view(profile); }}>{t('profiles.view')}</Button>
                   <button
                     type="button"
-                    title="删除配置"
+                    title={t('profiles.deleteProfile')}
                     onClick={() => setDeleteTarget(profile)}
                     className="focus-ring flex h-7 w-7 items-center justify-center rounded-lg text-muted/70 transition hover:bg-danger/10 hover:text-danger"
                   >
@@ -398,33 +402,33 @@ export function ProfilesPage() {
       <Modal
         open={addOpen}
         onClose={() => { if (!submitting) { setAddOpen(false); resetForm(); } }}
-        title="添加配置"
-        description="支持订阅链接或直接粘贴 Clash / mihomo YAML。"
+        title={t('profiles.addTitle')}
+        description={t('profiles.addDesc')}
         footer={(
           <>
-            <Button variant="ghost" size="sm" onClick={() => { setAddOpen(false); resetForm(); }} disabled={submitting}>取消</Button>
-            <Button variant="primary" size="sm" loading={submitting} onClick={() => { void submit(); }}>添加</Button>
+            <Button variant="ghost" size="sm" onClick={() => { setAddOpen(false); resetForm(); }} disabled={submitting}>{t('common.cancel')}</Button>
+            <Button variant="primary" size="sm" loading={submitting} onClick={() => { void submit(); }}>{t('profiles.add')}</Button>
           </>
         )}
       >
         <div className="mb-4 inline-flex items-center gap-1 rounded-lg border border-line/10 bg-surface2 p-0.5">
-          <button type="button" onClick={() => setTab('url')} className={cn('rounded-md px-3 py-1.5 text-[12px] font-medium transition', tab === 'url' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>订阅链接</button>
-          <button type="button" onClick={() => setTab('content')} className={cn('rounded-md px-3 py-1.5 text-[12px] font-medium transition', tab === 'content' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>粘贴配置</button>
+          <button type="button" onClick={() => setTab('url')} className={cn('rounded-md px-3 py-1.5 text-[12px] font-medium transition', tab === 'url' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t('profiles.tabUrl')}</button>
+          <button type="button" onClick={() => setTab('content')} className={cn('rounded-md px-3 py-1.5 text-[12px] font-medium transition', tab === 'content' ? 'bg-surface text-ink shadow-sm' : 'text-muted hover:text-ink')}>{t('profiles.tabPaste')}</button>
         </div>
         <div className="space-y-3">
           <label className="block">
-            <span className="mb-1.5 block text-[12px] text-muted">名称 <span className="text-muted/50">（可选）</span></span>
+            <span className="mb-1.5 block text-[12px] text-muted">{t('profiles.nameLabel')} <span className="text-muted/50">{t('profiles.nameOptional')}</span></span>
             <input
               value={name}
               onChange={(event) => setName(event.target.value)}
-              placeholder="例如：家里主订阅"
+              placeholder={t('profiles.namePlaceholder')}
               className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 text-sm text-ink placeholder:text-muted/50"
             />
           </label>
           {tab === 'url' ? (
             <>
             <label className="block">
-              <span className="mb-1.5 block text-[12px] text-muted">订阅地址</span>
+              <span className="mb-1.5 block text-[12px] text-muted">{t('profiles.urlLabel')}</span>
               <input
                 value={url}
                 onChange={(event) => setUrl(event.target.value)}
@@ -432,26 +436,26 @@ export function ProfilesPage() {
                 className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
                 autoFocus
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">自动识别 Base64 编码的订阅内容。部分机场按 User-Agent 返回不同配置。</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">{t('profiles.urlHint')}</p>
             </label>
             <label className="block">
-              <span className="mb-1.5 block text-[12px] text-muted">User-Agent</span>
+              <span className="mb-1.5 block text-[12px] text-muted">{t('profiles.uaLabel')}</span>
               <input
                 value={userAgent}
                 onChange={(event) => setUserAgent(event.target.value)}
                 placeholder="clash.meta"
                 className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">部分机场按 UA 返回裸节点列表；返回完整 YAML 时改回 clash.meta。</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">{t('profiles.uaHint')}</p>
             </label>
             </>
           ) : (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
-                <span className="text-[12px] text-muted">配置内容</span>
+                <span className="text-[12px] text-muted">{t('profiles.contentLabel')}</span>
                 <div className="flex items-center gap-1">
                   <input ref={fileRef} type="file" accept=".yaml,.yml,.txt,text/yaml,text/plain" className="hidden" onChange={(event) => { void onFile(event.target.files?.[0]); }} />
-                  <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" icon={<FileUp className="h-3 w-3" />} onClick={() => fileRef.current?.click()}>导入文件</Button>
+                  <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" icon={<FileUp className="h-3 w-3" />} onClick={() => fileRef.current?.click()}>{t('profiles.importFile')}</Button>
                 </div>
               </div>
               <textarea
@@ -470,7 +474,7 @@ export function ProfilesPage() {
         open={Boolean(uaTarget)}
         onClose={() => { if (!busy) setUaTarget(null); }}
         title={uaTarget ? `User-Agent · ${uaTarget.name}` : 'User-Agent'}
-        description="订阅请求使用的 User-Agent，保存后下次更新订阅生效。"
+        description={t('profiles.uaModalDesc')}
         footer={(
           <>
             <Button variant="ghost" size="sm" onClick={() => setUaTarget(null)} disabled={Boolean(busy)}>取消</Button>
@@ -503,13 +507,13 @@ export function ProfilesPage() {
       <Modal
         open={Boolean(viewing)}
         onClose={() => setViewing(null)}
-        title={viewing ? `查看 · ${viewing.name}` : '查看配置'}
-        description={viewing ? `${formatDate(viewing.updatedAt)} 更新 · ${viewing.proxyCount} 个代理` : undefined}
+        title={viewing ? t('profiles.viewProfile', { name: viewing.name }) : t('profiles.viewTitle')}
+        description={viewing ? t('profiles.viewMeta', { time: formatDate(viewing.updatedAt), count: viewing.proxyCount }) : undefined}
         size="lg"
         footer={(
           <>
             <Button variant="ghost" size="sm" icon={<Download className="h-3.5 w-3.5" />} onClick={download} disabled={!viewContent}>下载 YAML</Button>
-            <Button variant="secondary" size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={async () => { await navigator.clipboard.writeText(viewContent); toast('已复制到剪贴板', 'success'); }} disabled={!viewContent}>复制全部</Button>
+            <Button variant="secondary" size="sm" icon={<Copy className="h-3.5 w-3.5" />} onClick={async () => { await navigator.clipboard.writeText(viewContent); toast(t('profiles.copied'), 'success'); }} disabled={!viewContent}>复制全部</Button>
             <Button variant="primary" size="sm" onClick={() => setViewing(null)}>关闭</Button>
           </>
         )}
@@ -527,9 +531,9 @@ export function ProfilesPage() {
 
       <ConfirmDialog
         open={Boolean(deleteTarget)}
-        title="删除配置"
-        message={deleteTarget ? <>确定删除 <span className="font-medium text-ink">{deleteTarget.name}</span> 吗？如果正在使用，内核会切换到最小配置。此操作不可撤销。</> : null}
-        confirmText="删除"
+        title={t('profiles.deleteProfile')}
+        message={deleteTarget ? t('profiles.deleteConfirm') : null}
+        confirmText={t('common.delete')}
         danger
         pending={busy === `delete:${deleteTarget?.id}`}
         onClose={() => { if (!busy) setDeleteTarget(null); }}
