@@ -19,6 +19,7 @@ const { TransparentManager } = require('./transparent');
 const { ProfileManager, fetchSubscription } = require('./profiles');
 const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('./rule-state');
 const { OverrideStore } = require('./override-store');
+const { SystemProxyManager } = require('./system-proxy');
 const { SettingsStore } = require('./settings');
 const { buildRuntimeConfig, parseProfile, parseYamlObject } = require('./config-builder');
 const { AppError, badRequest, conflict, notFound } = require('./errors');
@@ -53,6 +54,7 @@ class MomoService {
     this.profiles = new ProfileManager({ dataDir: this.dataDir, logger });
     this.ruleState = new RuleStateStore({ dataDir: this.dataDir });
     this.overrides = new OverrideStore({ dataDir: this.dataDir });
+    this.systemProxy = new SystemProxyManager({ logger, etcDir: env.etcDir });
     this.stats = new StatsMonitor({ logger });
     this.telegram = new TelegramBot({ service: this, logger });
     this.ddns = new DdnsManager({ logger });
@@ -101,6 +103,7 @@ class MomoService {
     await this.profiles.init();
     await this.ruleState.init();
     await this.overrides.init();
+    await this.applySystemProxy(this.settings.get());
     await this.copyGeodata();
     await this.fixCoreOwnership();
     await this.detectTunCapability();
@@ -380,6 +383,7 @@ class MomoService {
     this.telegram.configure(next);
     this.ddns.configure(next);
     await this.portForward.apply(next.portForwards);
+    await this.applySystemProxy(next);
     try {
       await this.core.restart();
       return next;
@@ -440,6 +444,27 @@ class MomoService {
     }
     this.logger.info('app', 'DNS 配置已更新');
     return this.getDnsSettings();
+  }
+
+  async applySystemProxy(settings) {
+    try {
+      return await this.systemProxy.apply(settings);
+    } catch (error) {
+      this.logger.warn('app', `系统代理环境变量写入失败：${error.message}`);
+      return null;
+    }
+  }
+
+  async getSystemProxy() {
+    return this.systemProxy.status();
+  }
+
+  async updateSystemProxy(patch) {
+    const next = this.settings.preview(patch);
+    await this.settings.apply(next);
+    const result = await this.systemProxy.apply(next);
+    this.logger.info('app', next.systemProxyEnabled ? '系统代理环境变量已启用' : '系统代理环境变量已关闭');
+    return result;
   }
 
   async setMode(mode) {

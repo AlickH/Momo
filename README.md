@@ -35,6 +35,7 @@ Momo 以 fnOS Native 进程方式运行：Node.js 后端托管 mihomo、管理�
 - **透明代理**：TUN（gVisor/System/Mixed、设备名、MTU、自动路由、自动检测接口、严格路由、GSO、排除/仅接管网段、DNS 劫持）、Redir（本机 TCP + DNS，可选局域网转发）和 TProxy（局域网 TCP + UDP）三种模式，默认关闭。
 - **外部控制器**：可选把 mihomo 控制器绑定到 `0.0.0.0:<port>`，供 zashboard 等 Clash 面板连接；默认关闭，需手动开启并设置密钥。
 - **zashboard 面板能力**：Sankey 拓扑、规则集更新、规则启用/禁用、订阅流量（provider subscription-info）、Smart 权重、IP 检测接口选择。
+- **系统代理环境变量**：把 `http_proxy` / `https_proxy` / `no_proxy` 写入 `/etc/environment` 和 `/etc/profile.d/momo-proxy.sh`，使用托管块，关闭时只移除自己写入的部分。
 - **Telegram Bot**：远程查看状态、启停/重启内核、更新订阅、切换模式，默认关闭。
 - **DDNS**：定时更新自定义 URL 或 Cloudflare DNS，支持 A/AAAA，默认关闭。
 - **定时任务**：定时更新 provider、规则集或重启内核，默认关闭。
@@ -98,8 +99,8 @@ Node.js 后端（Express）
 - 飞牛 fnOS `>= 1.1.3100`（统一网关）
 - 商店依赖 `nodejs_v24`（manifest 中已声明，安装时自动处理）
 - 按设备架构选择 FPK：
-  - x86 设备：`dist/momo_1.0.87_x86.fpk`
-  - ARM 设备：`dist/momo_1.0.87_arm.fpk`
+  - x86 设备：`dist/momo_1.0.88_x86.fpk`
+  - ARM 设备：`dist/momo_1.0.88_arm.fpk`
 
 安装步骤：
 
@@ -142,8 +143,8 @@ node scripts/build.mjs --arch=x86
 产物：
 
 ```text
-dist/momo_1.0.87_x86.fpk
-dist/momo_1.0.87_arm.fpk
+dist/momo_1.0.88_x86.fpk
+dist/momo_1.0.88_arm.fpk
 dist/SHA256SUMS
 ```
 

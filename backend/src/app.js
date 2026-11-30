@@ -220,6 +220,13 @@ function createApp({ env, service, logger }) {
     res.json({ ...(await service.updateOverrides(scope, req.body || {})), overrides: await service.getOverrides() });
   }));
 
+  api.get('/system-proxy', asyncRoute(async (req, res) => {
+    res.json({ status: await service.getSystemProxy(), settings: service.settings.get() });
+  }));
+  api.patch('/system-proxy', asyncRoute(async (req, res) => {
+    res.json({ status: await service.updateSystemProxy(req.body || {}), settings: service.settings.get() });
+  }));
+
   api.get('/dns/settings', asyncRoute(async (req, res) => {
     res.json({ settings: await service.getDnsSettings() });
   }));

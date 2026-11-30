@@ -60,6 +60,12 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     ddnsUrl: '',
     ddnsRecordType: 'A',
     ddnsIntervalMinutes: 5,
+    systemProxyEnabled: false,
+    systemProxyEnvFile: false,
+    systemProxyProfile: true,
+    systemProxyHost: '127.0.0.1',
+    systemProxyPort: 0,
+    systemProxyNoProxy: '',
     customRules: '',
     portForwards: [],
   });
@@ -75,6 +81,8 @@ test('validateSettings applies defaults and rejects invalid values', () => {
   assert.throws(() => validateSettings({ dnsEnhancedMode: 'nope' }), /DNS 解析模式/);
   assert.throws(() => validateSettings({ dnsFakeIpRange: 'bad' }), /Fake-IP 网段/);
   assert.equal(validateSettings({ dnsHosts: 'a.com 1.1.1.1' }).dnsHosts, 'a.com 1.1.1.1');
+  assert.equal(validateSettings({ systemProxyEnabled: true, systemProxyPort: 7890 }).systemProxyPort, 7890);
+  assert.throws(() => validateSettings({ systemProxyPort: 99999 }), /系统代理端口/);
   assert.equal(validateSettings({ proxyMode: 'tun', tunStack: 'system' }).tunStack, 'system');
   assert.equal(validateSettings({ proxyMode: 'redir', redirPort: 7893 }).redirPort, 7893);
   assert.throws(() => validateSettings({ proxyMode: 'nope' }), /透明代理/);

@@ -61,6 +61,12 @@ export interface Settings {
   ddnsUrl: string;
   ddnsRecordType: 'A' | 'AAAA';
   ddnsIntervalMinutes: number;
+  systemProxyEnabled: boolean;
+  systemProxyEnvFile: boolean;
+  systemProxyProfile: boolean;
+  systemProxyHost: string;
+  systemProxyPort: number;
+  systemProxyNoProxy: string;
   customRules: string;
   portForwards: PortForward[];
 }

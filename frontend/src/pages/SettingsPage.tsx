@@ -30,6 +30,7 @@ import {
   ArrowRightLeft,
   Plus,
   Trash2,
+  Terminal,
 } from 'lucide-react';
 import { useApp, type ThemeMode } from '../context/AppContext';
 import { api } from '../lib/api';
@@ -82,6 +83,7 @@ export function SettingsPage() {
   const [pfTarget, setPfTarget] = useState('');
   const [pfTargetPort, setPfTargetPort] = useState('');
   const ddns = usePolling<DdnsStatus>(() => api.get('ddns/status'), 10000);
+  const systemProxy = usePolling<{ status: { targets: Record<string, { path: string; applied: boolean }> } }>(() => api.get('system-proxy'), 30000);
   const [restoreBusy, setRestoreBusy] = useState(false);
   const [pendingRestore, setPendingRestore] = useState<Record<string, unknown> | null>(null);
 
@@ -899,6 +901,64 @@ export function SettingsPage() {
                   className="focus-ring h-9 w-[260px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
                 />
               </SettingRow>
+            </div>
+          </Card>
+
+          <Card>
+            <div className="flex items-center gap-2 border-b border-line/8 pb-3">
+              <Terminal className="h-4 w-4 text-accent" />
+              <h3 className="text-sm font-semibold text-ink">系统代理环境变量</h3>
+              {form.systemProxyEnabled ? <Badge tone="accent">已写入</Badge> : null}
+            </div>
+            <div className="pt-1">
+              <SettingRow title="启用" description="把 http_proxy / https_proxy / no_proxy 写进系统文件，供命令行和各程序使用。">
+                <Switch checked={form.systemProxyEnabled} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnabled: value }))} label="启用系统代理" />
+              </SettingRow>
+              <SettingRow title="写入 /etc/environment" description="系统级环境变量，重新登录后生效。">
+                <Switch checked={form.systemProxyEnvFile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyEnvFile: value }))} label="写入 environment" />
+              </SettingRow>
+              <SettingRow title="写入 profile.d" description="生成 /etc/profile.d/momo-proxy.sh，登录 shell 立即生效。">
+                <Switch checked={form.systemProxyProfile} onChange={(value) => setForm((prev) => ({ ...prev, systemProxyProfile: value }))} label="写入 profile.d" />
+              </SettingRow>
+              <SettingRow title="代理地址" description="默认 127.0.0.1；容器或外部客户端可填 NAS 内网 IP。">
+                <input
+                  value={form.systemProxyHost}
+                  onChange={(event) => setForm((prev) => ({ ...prev, systemProxyHost: event.target.value }))}
+                  placeholder="127.0.0.1"
+                  className="focus-ring h-9 w-40 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
+                />
+              </SettingRow>
+              <SettingRow title="代理端口" description="填 0 表示跟随混合代理端口。">
+                <input
+                  type="number"
+                  min={0}
+                  max={65535}
+                  value={form.systemProxyPort}
+                  onChange={(event) => setForm((prev) => ({ ...prev, systemProxyPort: Number(event.target.value) }))}
+                  className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                />
+              </SettingRow>
+              <SettingRow title="NO_PROXY" description="不走代理的地址，留空使用局域网默认值。">
+                <input
+                  value={form.systemProxyNoProxy}
+                  onChange={(event) => setForm((prev) => ({ ...prev, systemProxyNoProxy: event.target.value }))}
+                  placeholder="localhost,127.0.0.1,192.168.0.0/16"
+                  className="focus-ring h-9 w-[320px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
+                />
+              </SettingRow>
+              {systemProxy.data ? (
+                <div className="mt-2 space-y-1 rounded-lg border border-line/10 bg-surface2/40 px-3 py-2 text-[10px] text-muted">
+                  {Object.entries(systemProxy.data.status.targets).map(([key, target]) => (
+                    <div key={key} className="flex items-center justify-between gap-2">
+                      <span className="mono truncate">{target.path}</span>
+                      <span className={target.applied ? 'text-success' : 'text-muted/50'}>{target.applied ? '已写入' : '未写入'}</span>
+                    </div>
+                  ))}
+                </div>
+              ) : null}
+              <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
+                写入后会修改系统文件 /etc/environment 和 /etc/profile.d；取消启用会移除 Momo 写入的块，不影响文件里的其他内容。
+              </p>
             </div>
           </Card>
 

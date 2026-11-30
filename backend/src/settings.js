@@ -60,6 +60,12 @@ const DEFAULTS = Object.freeze({
   ddnsUrl: '',
   ddnsRecordType: 'A',
   ddnsIntervalMinutes: 5,
+  systemProxyEnabled: false,
+  systemProxyEnvFile: false,
+  systemProxyProfile: true,
+  systemProxyHost: '127.0.0.1',
+  systemProxyPort: 0,
+  systemProxyNoProxy: '',
   customRules: '',
   portForwards: [],
 });
@@ -342,6 +348,26 @@ function validateSettings(input) {
     if (typeof input.dnsFakeIpFilter !== 'string') errors.push('Fake-IP 过滤规则必须是字符串');
     else if (input.dnsFakeIpFilter.length > 20000) errors.push('Fake-IP 过滤规则过长');
     else result.dnsFakeIpFilter = input.dnsFakeIpFilter;
+  }
+  for (const key of ['systemProxyEnabled', 'systemProxyEnvFile', 'systemProxyProfile']) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== 'boolean') errors.push(`${key} 必须是布尔值`);
+    else result[key] = input[key];
+  }
+  if (input.systemProxyHost !== undefined) {
+    const host = String(input.systemProxyHost).trim();
+    if (!host || host.length > 64) errors.push('系统代理地址无效');
+    else result.systemProxyHost = host;
+  }
+  if (input.systemProxyPort !== undefined) {
+    const port = Number(input.systemProxyPort);
+    if (!Number.isInteger(port) || port < 0 || port > 65535) errors.push('系统代理端口必须是 0 到 65535 的整数');
+    else result.systemProxyPort = port;
+  }
+  if (input.systemProxyNoProxy !== undefined) {
+    if (typeof input.systemProxyNoProxy !== 'string') errors.push('NO_PROXY 必须是字符串');
+    else if (input.systemProxyNoProxy.length > 4096) errors.push('NO_PROXY 内容过长');
+    else result.systemProxyNoProxy = input.systemProxyNoProxy;
   }
   for (const key of ['dnsUseHosts', 'dnsRespectRules']) {
     if (input[key] === undefined) continue;
