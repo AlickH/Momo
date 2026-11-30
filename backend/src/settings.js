@@ -18,6 +18,15 @@ const DEFAULTS = Object.freeze({
   coreRestartHours: 0,
   dnsPort: 1053,
   dnsNameserver: '',
+  dnsOverride: false,
+  dnsFallback: '',
+  dnsDefaultNameserver: '',
+  dnsEnhancedMode: 'fake-ip',
+  dnsFakeIpRange: '198.18.0.1/16',
+  dnsFakeIpFilter: '',
+  dnsUseHosts: true,
+  dnsRespectRules: false,
+  dnsHosts: '',
   proxyMode: 'off',
   redirPort: 7892,
   lanTransparent: false,
@@ -53,6 +62,23 @@ const PROXY_MODES = new Set(['off', 'tun', 'redir', 'tproxy']);
 const MODES = new Set(['rule', 'global', 'direct']);
 const IP_CHECK_APIS = new Set(['auto', 'ipip.net', 'ip.sb', 'ipwho.is', 'ipapi.is']);
 const LOG_LEVELS = new Set(['debug', 'info', 'warning', 'error', 'silent']);
+const DNS_ENHANCED_MODES = new Set(['fake-ip', 'redir-host', 'normal']);
+
+function splitList(value) {
+  return String(value || '').split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
+}
+
+function parseHosts(value) {
+  const hosts = {};
+  for (const line of String(value || '').split(/\r?\n/)) {
+    const trimmed = line.trim();
+    if (!trimmed || trimmed.startsWith('#')) continue;
+    const [domain, ...addresses] = trimmed.split(/[\s,]+/);
+    if (!domain || !addresses.length) continue;
+    hosts[domain] = addresses.length === 1 ? addresses[0] : addresses;
+  }
+  return hosts;
+}
 
 function validateSettings(input) {
   if (!isPlainObject(input)) {
@@ -262,6 +288,41 @@ function validateSettings(input) {
     }
   }
 
+  if (input.dnsOverride !== undefined) {
+    if (typeof input.dnsOverride !== 'boolean') errors.push('DNS 覆盖必须是布尔值');
+    else result.dnsOverride = input.dnsOverride;
+  }
+  for (const key of ['dnsFallback', 'dnsDefaultNameserver']) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== 'string') errors.push(`${key} 必须是字符串`);
+    else if (input[key].length > 2048) errors.push('DNS 服务器列表过长');
+    else result[key] = input[key];
+  }
+  if (input.dnsEnhancedMode !== undefined) {
+    if (!DNS_ENHANCED_MODES.has(input.dnsEnhancedMode)) errors.push('DNS 解析模式无效');
+    else result.dnsEnhancedMode = input.dnsEnhancedMode;
+  }
+  if (input.dnsFakeIpRange !== undefined) {
+    const range = String(input.dnsFakeIpRange).trim();
+    if (!/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(range)) errors.push('Fake-IP 网段格式无效');
+    else result.dnsFakeIpRange = range;
+  }
+  if (input.dnsFakeIpFilter !== undefined) {
+    if (typeof input.dnsFakeIpFilter !== 'string') errors.push('Fake-IP 过滤规则必须是字符串');
+    else if (input.dnsFakeIpFilter.length > 20000) errors.push('Fake-IP 过滤规则过长');
+    else result.dnsFakeIpFilter = input.dnsFakeIpFilter;
+  }
+  for (const key of ['dnsUseHosts', 'dnsRespectRules']) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== 'boolean') errors.push(`${key} 必须是布尔值`);
+    else result[key] = input[key];
+  }
+  if (input.dnsHosts !== undefined) {
+    if (typeof input.dnsHosts !== 'string') errors.push('Hosts 必须是字符串');
+    else if (input.dnsHosts.length > 20000) errors.push('Hosts 内容过长');
+    else result.dnsHosts = input.dnsHosts;
+  }
+
   if (errors.length) {
     throw new AppError(errors[0], { status: 400, code: 'invalid_settings', details: errors });
   }
@@ -290,15 +351,23 @@ class SettingsStore {
     return { ...this.value };
   }
 
-  async update(patch) {
+  preview(patch) {
     const next = { ...this.value, ...patch };
     if (next.externalController && !next.externalControllerSecret) {
       next.externalControllerSecret = crypto.randomBytes(24).toString('hex');
     }
-    const merged = validateSettings(next);
-    await this.save(merged);
-    this.value = merged;
+    return validateSettings(next);
+  }
+
+  async apply(validated) {
+    await this.save(validated);
+    this.value = validated;
     return this.get();
+  }
+
+  async update(patch) {
+    const merged = this.preview(patch);
+    return this.apply(merged);
   }
 
   async save(next) {
@@ -306,4 +375,4 @@ class SettingsStore {
   }
 }
 
-module.exports = { SettingsStore, DEFAULTS, MODES, LOG_LEVELS, validateSettings };
+module.exports = { SettingsStore, DEFAULTS, MODES, LOG_LEVELS, validateSettings, splitList, parseHosts };

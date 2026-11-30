@@ -7,6 +7,7 @@ import {
   Share2,
   FileCode2,
   Globe2,
+  Database,
   Settings2,
   Waypoints,
   type LucideIcon,
@@ -28,6 +29,7 @@ export const NAV_ITEMS: NavItem[] = [
   { path: '/earth', label: '地图', description: '目标 IP 的地理分布', icon: Globe2 },
   { path: '/rules', label: '规则', description: '分流规则与命中情况', icon: Route },
   { path: '/config', label: '配置', description: '编辑当前配置 YAML', icon: FileCode2 },
+  { path: '/dns', label: 'DNS', description: '解析模式、上游与 Hosts', icon: Database },
   { path: '/logs', label: '日志', description: '内核与运行日志', icon: ScrollText },
   { path: '/settings', label: '设置', description: '内核参数与系统信息', icon: Settings2 },
 ];

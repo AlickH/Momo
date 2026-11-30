@@ -33,6 +33,12 @@ function maskSecrets(text) {
 }
 
 const DEFAULT_DELAY_URL = 'https://www.gstatic.com/generate_204';
+
+function lastLine(output) {
+  const lines = String(output || '').split('\n').map((line) => line.trim()).filter(Boolean);
+  return lines.length ? lines[lines.length - 1] : '未知错误';
+}
+
 const DELAY_CONCURRENCY = 6;
 
 class MomoService {
@@ -380,6 +386,54 @@ class MomoService {
         details: { previous: before, next },
       });
     }
+  }
+
+  async getDnsSettings() {
+    const settings = this.settings.get();
+    return {
+      dnsOverride: settings.dnsOverride,
+      dnsPort: settings.dnsPort,
+      dnsNameserver: settings.dnsNameserver,
+      dnsFallback: settings.dnsFallback,
+      dnsDefaultNameserver: settings.dnsDefaultNameserver,
+      dnsEnhancedMode: settings.dnsEnhancedMode,
+      dnsFakeIpRange: settings.dnsFakeIpRange,
+      dnsFakeIpFilter: settings.dnsFakeIpFilter,
+      dnsUseHosts: settings.dnsUseHosts,
+      dnsRespectRules: settings.dnsRespectRules,
+      dnsHosts: settings.dnsHosts,
+    };
+  }
+
+  async updateDnsSettings(patch) {
+    const before = this.settings.get();
+    const next = this.settings.preview(patch);
+    const profile = await this.profiles.activeContent();
+    const parsed = profile ? parseProfile(profile).config : null;
+    const credentials = await this.currentControllerCredentials();
+    const yaml = buildRuntimeConfig(parsed, next, credentials);
+    const temp = path.join(this.coreDir, `dns-check-${process.pid}-${Date.now()}.yaml`);
+    try {
+      await writeFileAtomic(temp, yaml, 0o644);
+      const result = await this.core.validateConfig(temp);
+      if (!result.ok) {
+        throw new AppError(`DNS 配置校验失败：${lastLine(result.output)}`, { status: 400, code: 'dns_invalid' });
+      }
+    } finally {
+      await fs.rm(temp, { force: true });
+    }
+    await this.settings.apply(next);
+    try {
+      await this.writeRuntimeConfig(undefined, credentials);
+      await this.core.restart();
+    } catch (error) {
+      await this.settings.apply(before);
+      await this.writeRuntimeConfig(undefined, credentials).catch(() => {});
+      await this.core.restart().catch(() => {});
+      throw new AppError(`DNS 配置已回滚：${error.message}`, { status: 500, code: 'dns_apply_failed' });
+    }
+    this.logger.info('app', 'DNS 配置已更新');
+    return this.getDnsSettings();
   }
 
   async setMode(mode) {

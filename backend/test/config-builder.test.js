@@ -112,6 +112,35 @@ test('buildRuntimeConfig enables and disables TUN/Redir from app settings', () =
   assert.equal(tproxy['redir-port'], 0);
 });
 
+test('buildRuntimeConfig applies DNS override settings', () => {
+  const settings = {
+    ...SETTINGS,
+    dnsOverride: true,
+    dnsNameserver: 'https://doh.pub/dns-query, 223.5.5.5',
+    dnsFallback: '8.8.8.8',
+    dnsDefaultNameserver: '1.1.1.1',
+    dnsEnhancedMode: 'fake-ip',
+    dnsFakeIpRange: '198.18.0.1/16',
+    dnsFakeIpFilter: '+.lan, +.local',
+    dnsUseHosts: false,
+    dnsRespectRules: true,
+    dnsHosts: 'router.lan 192.168.1.1\n# comment\nmulti.lan 10.0.0.1 10.0.0.2',
+  };
+  const config = YAML.parse(buildRuntimeConfig(null, settings, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(config.dns.enable, true);
+  assert.equal(config.dns.listen, '0.0.0.0:1053');
+  assert.deepEqual(config.dns.nameserver, ['https://doh.pub/dns-query', '223.5.5.5']);
+  assert.deepEqual(config.dns.fallback, ['8.8.8.8']);
+  assert.deepEqual(config.dns['default-nameserver'], ['1.1.1.1']);
+  assert.equal(config.dns['enhanced-mode'], 'fake-ip');
+  assert.equal(config.dns['fake-ip-range'], '198.18.0.1/16');
+  assert.deepEqual(config.dns['fake-ip-filter'], ['+.lan', '+.local']);
+  assert.equal(config.dns['use-hosts'], false);
+  assert.equal(config.dns['respect-rules'], true);
+  assert.equal(config.dns.hosts['router.lan'], '192.168.1.1');
+  assert.deepEqual(config.dns.hosts['multi.lan'], ['10.0.0.1', '10.0.0.2']);
+});
+
 test('buildRuntimeConfig prepends custom rules', () => {
   const config = YAML.parse(buildRuntimeConfig({ rules: ['MATCH,DIRECT'] }, { ...SETTINGS, customRules: 'DOMAIN-SUFFIX,example.com,PROXY\n# comment\n' }, { controllerPort: 19090, secret: 'x' }));
   assert.deepEqual(config.rules, ['DOMAIN-SUFFIX,example.com,PROXY', 'MATCH,DIRECT']);

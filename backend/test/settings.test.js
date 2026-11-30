@@ -18,6 +18,15 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     coreRestartHours: 0,
     dnsPort: 1053,
     dnsNameserver: '',
+    dnsOverride: false,
+    dnsFallback: '',
+    dnsDefaultNameserver: '',
+    dnsEnhancedMode: 'fake-ip',
+    dnsFakeIpRange: '198.18.0.1/16',
+    dnsFakeIpFilter: '',
+    dnsUseHosts: true,
+    dnsRespectRules: false,
+    dnsHosts: '',
     proxyMode: 'off',
     redirPort: 7892,
     lanTransparent: false,
@@ -54,6 +63,10 @@ test('validateSettings applies defaults and rejects invalid values', () => {
   assert.equal(validateSettings({ subscriptionUpdateHours: 12 }).subscriptionUpdateHours, 12);
   assert.throws(() => validateSettings({ dnsPort: 53 }), /DNS 端口/);
   assert.equal(validateSettings({ dnsNameserver: 'https://doh.pub/dns-query' }).dnsNameserver, 'https://doh.pub/dns-query');
+  assert.equal(validateSettings({ dnsOverride: true, dnsEnhancedMode: 'fake-ip' }).dnsOverride, true);
+  assert.throws(() => validateSettings({ dnsEnhancedMode: 'nope' }), /DNS 解析模式/);
+  assert.throws(() => validateSettings({ dnsFakeIpRange: 'bad' }), /Fake-IP 网段/);
+  assert.equal(validateSettings({ dnsHosts: 'a.com 1.1.1.1' }).dnsHosts, 'a.com 1.1.1.1');
   assert.equal(validateSettings({ proxyMode: 'tun', tunStack: 'system' }).tunStack, 'system');
   assert.equal(validateSettings({ proxyMode: 'redir', redirPort: 7893 }).redirPort, 7893);
   assert.throws(() => validateSettings({ proxyMode: 'nope' }), /透明代理/);

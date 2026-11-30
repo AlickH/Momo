@@ -1,6 +1,7 @@
 const YAML = require('yaml');
 const { AppError, badRequest } = require('./errors');
 const { isPlainObject } = require('./util');
+const { splitList, parseHosts } = require('./settings');
 
 function tryParseYaml(text) {
   try {
@@ -134,10 +135,26 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
   config['redir-port'] = proxyMode === 'redir' ? settings.redirPort : 0;
   config['tproxy-port'] = proxyMode === 'tproxy' ? settings.tproxyPort : 0;
 
-  if (isPlainObject(config.dns)) {
-    const dns = { ...config.dns, listen: `0.0.0.0:${settings.dnsPort}` };
-    if (settings.dnsNameserver) {
-      const nameserver = settings.dnsNameserver.split(/[\s,]+/).filter(Boolean);
+  if (isPlainObject(config.dns) || settings.dnsOverride) {
+    const dns = { ...(isPlainObject(config.dns) ? config.dns : {}), listen: `0.0.0.0:${settings.dnsPort}` };
+    if (settings.dnsOverride) {
+      dns.enable = true;
+      const nameserver = splitList(settings.dnsNameserver);
+      if (nameserver.length) dns.nameserver = nameserver;
+      const fallback = splitList(settings.dnsFallback);
+      if (fallback.length) dns.fallback = fallback;
+      const defaults = splitList(settings.dnsDefaultNameserver);
+      if (defaults.length) dns['default-nameserver'] = defaults;
+      dns['enhanced-mode'] = settings.dnsEnhancedMode;
+      if (settings.dnsEnhancedMode === 'fake-ip') dns['fake-ip-range'] = settings.dnsFakeIpRange;
+      const filter = splitList(settings.dnsFakeIpFilter);
+      if (filter.length) dns['fake-ip-filter'] = filter;
+      dns['use-hosts'] = settings.dnsUseHosts;
+      dns['respect-rules'] = settings.dnsRespectRules;
+      const hosts = parseHosts(settings.dnsHosts);
+      if (Object.keys(hosts).length) dns.hosts = { ...(isPlainObject(dns.hosts) ? dns.hosts : {}), ...hosts };
+    } else if (settings.dnsNameserver) {
+      const nameserver = splitList(settings.dnsNameserver);
       if (nameserver.length) dns.nameserver = nameserver;
     }
     config.dns = dns;

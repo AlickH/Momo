@@ -209,6 +209,13 @@ function createApp({ env, service, logger }) {
     res.json({ ok: true });
   }));
 
+  api.get('/dns/settings', asyncRoute(async (req, res) => {
+    res.json({ settings: await service.getDnsSettings() });
+  }));
+  api.patch('/dns/settings', asyncRoute(async (req, res) => {
+    res.json({ settings: await service.updateDnsSettings(req.body || {}), status: await service.getStatus() });
+  }));
+
   api.get('/config/runtime', asyncRoute(async (req, res) => {
     res.json(await service.getRuntimeConfig());
   }));
