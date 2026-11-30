@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const os = require('node:os');
 const path = require('node:path');
 const { ProfileManager, parseUserInfo } = require('../src/profiles');
+const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('../src/rule-state');
 
 const YAML = `
 proxies:
@@ -36,4 +37,44 @@ test('ProfileManager stores, activates and removes local profiles', async () => 
   await manager.remove(profile.id);
   assert.equal(manager.list().length, 0);
   assert.equal(manager.activeId, null);
+});
+
+test('ProfileManager keeps per-subscription user agent', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'momo-profiles-ua-'));
+  const manager = new ProfileManager({ dataDir: dir, logger: { info() {}, warn() {}, error() {} } });
+  await manager.init();
+  const profile = await manager.addFromContent({ name: 'Local', content: YAML });
+  assert.equal(profile.userAgent, undefined);
+  const item = manager.get(profile.id);
+  item.source = 'url';
+  item.url = 'https://example.com/sub';
+  const updated = await manager.setUserAgent(profile.id, 'mihomo/1.19.34');
+  assert.equal(updated.userAgent, 'mihomo/1.19.34');
+  const fallback = await manager.setUserAgent(profile.id, '  ');
+  assert.equal(fallback.userAgent, 'clash.meta');
+});
+
+test('RuleStateStore restores disabled rules by signature', async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'momo-rules-'));
+  const store = new RuleStateStore({ dataDir: dir });
+  await store.init();
+  assert.deepEqual(store.disabledFor('p_aaaaaaaaaaaa'), []);
+  await store.save('p_aaaaaaaaaaaa', ['Domain\u0001example.com\u0001PROXY']);
+  const reloaded = new RuleStateStore({ dataDir: dir });
+  await reloaded.init();
+  assert.deepEqual(reloaded.disabledFor('p_aaaaaaaaaaaa'), ['Domain\u0001example.com\u0001PROXY']);
+  const rules = [
+    { index: 0, type: 'Domain', payload: 'example.com', proxy: 'PROXY', extra: { disabled: false } },
+    { index: 1, type: 'Match', payload: '', proxy: 'DIRECT' },
+  ];
+  const patch = buildRestorePatch(rules, reloaded.disabledFor('p_aaaaaaaaaaaa'));
+  assert.deepEqual(patch, { 0: true });
+  assert.deepEqual(buildRestorePatch(rules, []), {});
+  const disabled = [
+    { index: 0, type: 'Domain', payload: 'example.com', proxy: 'PROXY', extra: { disabled: true } },
+    { index: 1, type: 'Match', payload: '', proxy: 'DIRECT' },
+  ];
+  assert.deepEqual(disabledSignatures(disabled), ['Domain\u0001example.com\u0001PROXY']);
+  await reloaded.remove('p_aaaaaaaaaaaa');
+  assert.deepEqual(reloaded.disabledFor('p_aaaaaaaaaaaa'), []);
 });

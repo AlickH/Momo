@@ -6,6 +6,7 @@ const { ensureDir, writeFileAtomic, readJson, writeJson, cleanName, safePathSegm
 const { parseProfile } = require('./config-builder');
 
 const MAX_SUBSCRIPTION_BYTES = 8 * 1024 * 1024;
+const DEFAULT_USER_AGENT = 'clash.meta';
 
 function parseUserInfo(header) {
   if (!header) return null;
@@ -48,7 +49,12 @@ function trimProfileName(name) {
     .slice(0, 60);
 }
 
-async function fetchSubscription(url) {
+function normalizeUserAgent(value) {
+  const ua = String(value ?? '').replace(/[\u0000-\u001f\u007f]/g, '').trim();
+  return ua.slice(0, 120);
+}
+
+async function fetchSubscription(url, userAgent) {
   let parsedUrl;
   try {
     parsedUrl = new URL(url);
@@ -62,7 +68,7 @@ async function fetchSubscription(url) {
   try {
     response = await fetch(parsedUrl, {
       headers: {
-        'User-Agent': 'clash.meta',
+        'User-Agent': normalizeUserAgent(userAgent) || DEFAULT_USER_AGENT,
         Accept: 'text/yaml, application/yaml, text/plain, */*',
       },
       redirect: 'follow',
@@ -132,6 +138,7 @@ class ProfileManager {
   summary(item) {
     return {
       ...item,
+      userAgent: item.source === 'url' ? item.userAgent || DEFAULT_USER_AGENT : undefined,
       active: item.id === this.activeId,
     };
   }
@@ -155,13 +162,15 @@ class ProfileManager {
     }
   }
 
-  async addFromUrl({ name, url }) {
-    const fetched = await fetchSubscription(url);
+  async addFromUrl({ name, url, userAgent }) {
+    const agent = normalizeUserAgent(userAgent);
+    const fetched = await fetchSubscription(url, agent);
     const item = {
       id: `p_${crypto.randomBytes(6).toString('hex')}`,
       name: cleanName(name, 60) || fetched.name,
       source: 'url',
       url,
+      userAgent: agent || DEFAULT_USER_AGENT,
       createdAt: Date.now(),
       updatedAt: Date.now(),
       proxyCount: fetched.proxyCount,
@@ -232,6 +241,7 @@ class ProfileManager {
           name: cleanName(entry.name, 60) || '恢复的配置',
           source: entry.source === 'url' ? 'url' : 'manual',
           url: typeof entry.url === 'string' ? entry.url : null,
+          userAgent: normalizeUserAgent(entry.userAgent) || DEFAULT_USER_AGENT,
           createdAt: Number(entry.createdAt) || Date.now(),
           updatedAt: Number(entry.updatedAt) || Date.now(),
           proxyCount: parsed.proxyCount,
@@ -248,6 +258,14 @@ class ProfileManager {
     this.activeId = this.items.some((item) => item.id === activeId) ? activeId : null;
     await this.persist();
     return this.list();
+  }
+
+  async setUserAgent(id, userAgent) {
+    const item = this.get(id);
+    if (item.source !== 'url') throw badRequest('只有订阅链接配置可以设置 User-Agent');
+    item.userAgent = normalizeUserAgent(userAgent) || DEFAULT_USER_AGENT;
+    await this.persist();
+    return this.summary(item);
   }
 
   async rename(id, name) {
@@ -286,4 +304,4 @@ class ProfileManager {
   }
 }
 
-module.exports = { ProfileManager, fetchSubscription, parseUserInfo };
+module.exports = { ProfileManager, fetchSubscription, parseUserInfo, normalizeUserAgent, DEFAULT_USER_AGENT };

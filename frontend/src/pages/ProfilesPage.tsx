@@ -62,6 +62,7 @@ export function ProfilesPage() {
   const [tab, setTab] = useState<AddTab>('url');
   const [name, setName] = useState('');
   const [url, setUrl] = useState('');
+  const [userAgent, setUserAgent] = useState('clash.meta');
   const [content, setContent] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [updatingAll, setUpdatingAll] = useState(false);
@@ -70,6 +71,8 @@ export function ProfilesPage() {
   const [viewing, setViewing] = useState<Profile | null>(null);
   const [viewContent, setViewContent] = useState('');
   const [viewLoading, setViewLoading] = useState(false);
+  const [uaTarget, setUaTarget] = useState<Profile | null>(null);
+  const [uaValue, setUaValue] = useState('');
   const fileRef = useRef<HTMLInputElement>(null);
 
   const items = profiles.data?.profiles ?? [];
@@ -84,6 +87,7 @@ export function ProfilesPage() {
   const resetForm = () => {
     setName('');
     setUrl('');
+    setUserAgent('clash.meta');
     setContent('');
     setTab('url');
     if (fileRef.current) fileRef.current.value = '';
@@ -102,7 +106,7 @@ export function ProfilesPage() {
     try {
       await api.post('profiles', {
         name: name.trim() || undefined,
-        ...(tab === 'url' ? { url: url.trim() } : { content }),
+        ...(tab === 'url' ? { url: url.trim(), userAgent: userAgent.trim() || undefined } : { content }),
       }, { timeoutMs: 120000 });
       await Promise.all([profiles.refresh(), refreshStatus()]);
       setAddOpen(false);
@@ -203,6 +207,26 @@ export function ProfilesPage() {
     link.download = `${viewing.name.replace(/[\\/:*?"<>|]/g, '_')}.yaml`;
     link.click();
     setTimeout(() => URL.revokeObjectURL(link.href), 2000);
+  };
+
+  const openUserAgent = (profile: Profile) => {
+    setUaTarget(profile);
+    setUaValue(profile.userAgent || 'clash.meta');
+  };
+
+  const saveUserAgent = async () => {
+    if (!uaTarget) return;
+    setBusy(`ua:${uaTarget.id}`);
+    try {
+      await api.patch(`profiles/${uaTarget.id}`, { userAgent: uaValue.trim() || 'clash.meta' });
+      await profiles.refresh();
+      setUaTarget(null);
+      toast('User-Agent 已保存，下次更新订阅生效', 'success');
+    } catch (error) {
+      toast(error instanceof Error ? error.message : '保存 User-Agent 失败', 'error');
+    } finally {
+      setBusy(null);
+    }
   };
 
   const onFile = async (file: File | undefined) => {
@@ -350,7 +374,10 @@ export function ProfilesPage() {
                     <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `activate:${profile.id}`} onClick={() => { void activate(profile); }}>启用</Button>
                   ) : null}
                   {profile.source === 'url' ? (
-                    <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `update:${profile.id}`} onClick={() => { void update(profile); }}>更新</Button>
+                    <>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" onClick={() => openUserAgent(profile)}>UA</Button>
+                      <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" loading={busy === `update:${profile.id}`} onClick={() => { void update(profile); }}>更新</Button>
+                    </>
                   ) : null}
                   <Button variant="ghost" size="sm" className="h-7 px-2 text-[11px]" icon={<Eye className="h-3 w-3" />} onClick={() => { void view(profile); }}>查看</Button>
                   <button
@@ -395,6 +422,7 @@ export function ProfilesPage() {
             />
           </label>
           {tab === 'url' ? (
+            <>
             <label className="block">
               <span className="mb-1.5 block text-[12px] text-muted">订阅地址</span>
               <input
@@ -404,8 +432,19 @@ export function ProfilesPage() {
                 className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
                 autoFocus
               />
-              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">请求会带 clash.meta User-Agent，自动识别 Base64 编码的订阅内容。</p>
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">自动识别 Base64 编码的订阅内容。部分机场按 User-Agent 返回不同配置。</p>
             </label>
+            <label className="block">
+              <span className="mb-1.5 block text-[12px] text-muted">User-Agent</span>
+              <input
+                value={userAgent}
+                onChange={(event) => setUserAgent(event.target.value)}
+                placeholder="clash.meta"
+                className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
+              />
+              <p className="mt-1.5 text-[11px] leading-relaxed text-muted/60">部分机场按 UA 返回裸节点列表；返回完整 YAML 时改回 clash.meta。</p>
+            </label>
+            </>
           ) : (
             <div>
               <div className="mb-1.5 flex items-center justify-between">
@@ -424,6 +463,40 @@ export function ProfilesPage() {
               />
             </div>
           )}
+        </div>
+      </Modal>
+
+      <Modal
+        open={Boolean(uaTarget)}
+        onClose={() => { if (!busy) setUaTarget(null); }}
+        title={uaTarget ? `User-Agent · ${uaTarget.name}` : 'User-Agent'}
+        description="订阅请求使用的 User-Agent，保存后下次更新订阅生效。"
+        footer={(
+          <>
+            <Button variant="ghost" size="sm" onClick={() => setUaTarget(null)} disabled={Boolean(busy)}>取消</Button>
+            <Button variant="primary" size="sm" loading={busy === `ua:${uaTarget?.id}`} onClick={() => { void saveUserAgent(); }}>保存</Button>
+          </>
+        )}
+      >
+        <div className="space-y-2">
+          <input
+            value={uaValue}
+            onChange={(event) => setUaValue(event.target.value)}
+            placeholder="clash.meta"
+            className="focus-ring h-9 w-full rounded-lg border border-line/10 bg-surface2/80 px-3 font-mono text-xs text-ink placeholder:text-muted/50"
+            autoFocus
+          />
+          <div className="flex flex-wrap gap-1.5">
+            {['clash.meta', 'clash.meta/alpha', 'mihomo/1.19.34', 'ClashforWindows/0.19.23', 'Clash-Verge/2.0.0'].map((preset) => (
+              <button
+                key={preset}
+                type="button"
+                onClick={() => setUaValue(preset)}
+                className={cn('rounded-md border border-line/10 px-2 py-1 text-[10px] text-muted transition hover:border-accent/25 hover:text-ink', uaValue === preset && 'border-accent/40 text-ink')}
+              >{preset}</button>
+            ))}
+          </div>
+          <p className="text-[10px] text-muted/60">部分机场按 UA 返回内容不同：返回完整 YAML 用 clash.meta，只给裸节点列表时可换机场识别的客户端 UA。</p>
         </div>
       </Modal>
 

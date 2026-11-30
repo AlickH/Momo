@@ -263,7 +263,7 @@ export function RulesPage() {
       </Card>
 
       <div className="flex items-center justify-between px-1 text-[11px] text-muted/50">
-        <span className="flex items-center gap-1.5"><ListFilter className="h-3 w-3" /> 规则按配置文件顺序从上到下匹配</span>
+        <span className="flex items-center gap-1.5"><ListFilter className="h-3 w-3" /> 规则按配置文件顺序从上到下匹配 · 禁用状态按订阅保存，内核重启后自动恢复</span>
         <Link to="/proxies" className={cn('flex items-center gap-1 hover:text-accent', !running && 'pointer-events-none opacity-40')}>前往代理 <ArrowRight className="h-3 w-3" /></Link>
       </div>
       <Modal

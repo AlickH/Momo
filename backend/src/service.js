@@ -17,6 +17,7 @@ const { PortForwardManager } = require('./port-forward');
 const { lookup } = require('./geo');
 const { TransparentManager } = require('./transparent');
 const { ProfileManager, fetchSubscription } = require('./profiles');
+const { RuleStateStore, disabledSignatures, buildRestorePatch } = require('./rule-state');
 const { SettingsStore } = require('./settings');
 const { buildRuntimeConfig, parseProfile } = require('./config-builder');
 const { AppError, badRequest, conflict, notFound } = require('./errors');
@@ -34,6 +35,7 @@ class MomoService {
     this.configPath = path.join(this.coreDir, 'config.yaml');
     this.settings = new SettingsStore(this.dataDir);
     this.profiles = new ProfileManager({ dataDir: this.dataDir, logger });
+    this.ruleState = new RuleStateStore({ dataDir: this.dataDir });
     this.stats = new StatsMonitor({ logger });
     this.telegram = new TelegramBot({ service: this, logger });
     this.ddns = new DdnsManager({ logger });
@@ -63,6 +65,7 @@ class MomoService {
       if (state.state === 'running' && this.core.controller) {
         this.stats.attach({ controller: this.core.controller });
         void this.applyTransparentRules();
+        void this.restoreRuleState();
       } else {
         this.stats.detach();
         void this.clearTransparentRules();
@@ -79,6 +82,7 @@ class MomoService {
     this.ddns.configure(this.settings.get());
     await this.portForward.apply(this.settings.get().portForwards);
     await this.profiles.init();
+    await this.ruleState.init();
     await this.copyGeodata();
     await this.fixCoreOwnership();
     await this.detectTunCapability();
@@ -383,9 +387,9 @@ class MomoService {
     return this.profiles.list();
   }
 
-  async addProfileFromUrl({ name, url }) {
+  async addProfileFromUrl({ name, url, userAgent }) {
     if (!url || typeof url !== 'string') throw badRequest('请输入订阅地址');
-    const profile = await this.profiles.addFromUrl({ name, url });
+    const profile = await this.profiles.addFromUrl({ name, url, userAgent });
     if (!this.profiles.activeId) {
       try {
         await this.activateProfile(profile.id);
@@ -432,7 +436,7 @@ class MomoService {
   async updateProfile(id) {
     const item = this.profiles.get(id);
     if (item.source !== 'url' || !item.url) throw badRequest('只有订阅链接配置可以更新');
-    const fetched = await fetchSubscription(item.url);
+    const fetched = await fetchSubscription(item.url, item.userAgent);
     const parsed = parseProfile(fetched.content);
     const credentials = await this.currentControllerCredentials();
     const yaml = await this.buildConfig(parsed.content, credentials);
@@ -448,6 +452,10 @@ class MomoService {
     return this.profiles.rename(id, name);
   }
 
+  async setProfileUserAgent(id, userAgent) {
+    return this.profiles.setUserAgent(id, userAgent);
+  }
+
   async deleteProfile(id) {
     const item = this.profiles.get(id);
     if (this.profiles.activeId === id) {
@@ -457,6 +465,7 @@ class MomoService {
       await this.applyConfigYaml(yaml);
     }
     await this.profiles.remove(id);
+    await this.ruleState.remove(id);
     this.logger.info('profiles', `已删除配置 ${item.name}`);
   }
 
@@ -482,6 +491,7 @@ class MomoService {
       exportedAt: new Date().toISOString(),
       settings: this.settings.get(),
       profiles: await this.profiles.exportAll(),
+      ruleState: this.ruleState.snapshot(),
     };
   }
 
@@ -491,6 +501,7 @@ class MomoService {
     }
     await this.settings.update(payload.settings || {});
     await this.profiles.importAll(payload.profiles);
+    if (payload.ruleState) await this.ruleState.replace(payload.ruleState.profiles);
     const credentials = await this.currentControllerCredentials();
     await this.writeRuntimeConfig(undefined, credentials);
     if (this.core.running) await this.core.restart();
@@ -745,6 +756,22 @@ class MomoService {
     return { ok: true };
   }
 
+  async restoreRuleState() {
+    const profileId = this.profiles.activeId;
+    if (!profileId || !this.core.running) return;
+    try {
+      const entries = this.ruleState.disabledFor(profileId);
+      if (!entries.length) return;
+      const { rules } = await this.getRules();
+      const patch = buildRestorePatch(rules, entries);
+      if (!Object.keys(patch).length) return;
+      await this.core.controller.patchRulesDisabled(patch);
+      this.logger.info('rules', `已恢复 ${Object.keys(patch).length} 条禁用规则`);
+    } catch (error) {
+      this.logger.warn('rules', `恢复规则禁用状态失败：${error.message}`);
+    }
+  }
+
   async setRulesDisabled(disabled) {
     if (!disabled || typeof disabled !== 'object' || Array.isArray(disabled)) throw badRequest('规则禁用参数无效');
     if (!this.core.running) throw conflict('核心尚未运行');
@@ -755,7 +782,10 @@ class MomoService {
       payload[index] = value;
     }
     await this.core.controller.patchRulesDisabled(payload);
-    return this.getRules();
+    const { rules } = await this.getRules();
+    const profileId = this.profiles.activeId;
+    if (profileId) await this.ruleState.save(profileId, disabledSignatures(rules));
+    return { rules };
   }
 
   async getRules() {

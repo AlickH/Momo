@@ -69,6 +69,7 @@ export interface Profile {
   name: string;
   source: 'url' | 'manual';
   url: string | null;
+  userAgent: string;
   createdAt: number;
   updatedAt: number;
   proxyCount: number;

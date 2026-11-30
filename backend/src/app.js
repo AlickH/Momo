@@ -178,11 +178,11 @@ function createApp({ env, service, logger }) {
 
   api.get('/profiles', asyncRoute(async (req, res) => res.json({ profiles: await service.listProfiles() })));
   api.post('/profiles', asyncRoute(async (req, res) => {
-    const { name, url, content } = req.body || {};
+    const { name, url, content, userAgent } = req.body || {};
     if (url && content) throw badRequest('订阅地址和内容只能填写一个');
     if (!url && !content) throw badRequest('请填写订阅地址或配置内容');
     const profile = url
-      ? await service.addProfileFromUrl({ name, url })
+      ? await service.addProfileFromUrl({ name, url, userAgent })
       : await service.addProfileFromContent({ name, content });
     res.status(201).json({ profile });
   }));
@@ -199,7 +199,10 @@ function createApp({ env, service, logger }) {
     res.json({ profile: await service.activateProfile(req.params.id) });
   }));
   api.patch('/profiles/:id', asyncRoute(async (req, res) => {
-    res.json({ profile: await service.renameProfile(req.params.id, req.body?.name) });
+    const { name, userAgent } = req.body || {};
+    if (name !== undefined) res.json({ profile: await service.renameProfile(req.params.id, name) });
+    else if (userAgent !== undefined) res.json({ profile: await service.setProfileUserAgent(req.params.id, userAgent) });
+    else throw badRequest('没有需要修改的字段');
   }));
   api.delete('/profiles/:id', asyncRoute(async (req, res) => {
     await service.deleteProfile(req.params.id);
