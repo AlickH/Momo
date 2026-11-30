@@ -653,8 +653,64 @@ export function SettingsPage() {
                   <SettingRow title="自动接管路由" description="自动设置 TUN 路由和接口检测。开启后可能影响 NAS 自身网络，请确认后再保存。">
                     <Switch checked={form.tunAutoRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoRoute: value }))} label="自动接管路由" />
                   </SettingRow>
+                  <SettingRow title="自动检测接口" description="自动选择出口网卡；多网卡或旁路由场景关闭后可手动指定。">
+                    <Switch checked={form.tunAutoDetectInterface} onChange={(value) => setForm((prev) => ({ ...prev, tunAutoDetectInterface: value }))} label="自动检测接口" />
+                  </SettingRow>
+                  <SettingRow title="严格路由" description="只接受从 TUN 进入的流量，防止流量绕过内核。开启后可能影响 NAS 自身访问。">
+                    <Switch checked={form.tunStrictRoute} onChange={(value) => setForm((prev) => ({ ...prev, tunStrictRoute: value }))} label="严格路由" />
+                  </SettingRow>
                   <SettingRow title="DNS 劫持" description="把发往 53 端口的 DNS 请求交给 mihomo DNS 处理。">
                     <Switch checked={form.tunDnsHijack} onChange={(value) => setForm((prev) => ({ ...prev, tunDnsHijack: value }))} label="DNS 劫持" />
+                  </SettingRow>
+                  <SettingRow title="设备名" description="TUN 网卡名称，修改后需重启内核生效。">
+                    <input
+                      value={form.tunDevice}
+                      onChange={(event) => setForm((prev) => ({ ...prev, tunDevice: event.target.value }))}
+                      placeholder="momo0"
+                      className="focus-ring h-9 w-32 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
+                    />
+                  </SettingRow>
+                  <SettingRow title="MTU" description="默认 9000；部分网络不兼容大包时可改为 1500。">
+                    <input
+                      type="number"
+                      min={576}
+                      max={65535}
+                      value={form.tunMtu}
+                      onChange={(event) => setForm((prev) => ({ ...prev, tunMtu: Number(event.target.value) }))}
+                      className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                    />
+                  </SettingRow>
+                  <SettingRow title="GSO" description="通用分段卸载，提升吞吐；个别网卡驱动不兼容时关闭。">
+                    <Switch checked={form.tunGso} onChange={(value) => setForm((prev) => ({ ...prev, tunGso: value }))} label="启用 GSO" />
+                  </SettingRow>
+                  {form.tunGso ? (
+                    <SettingRow title="GSO 最大分段" description="单个 GSO 分段的最大字节数。">
+                      <input
+                        type="number"
+                        min={1024}
+                        max={65536}
+                        step={1024}
+                        value={form.tunGsoMaxSize}
+                        onChange={(event) => setForm((prev) => ({ ...prev, tunGsoMaxSize: Number(event.target.value) }))}
+                        className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                      />
+                    </SettingRow>
+                  ) : null}
+                  <SettingRow title="排除网段" description="这些网段不进 TUN，常用于局域网直连。多个用逗号分隔。">
+                    <input
+                      value={form.tunExcludeCidrs}
+                      onChange={(event) => setForm((prev) => ({ ...prev, tunExcludeCidrs: event.target.value }))}
+                      placeholder="192.168.0.0/16, 10.0.0.0/8"
+                      className="focus-ring h-9 w-[300px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
+                    />
+                  </SettingRow>
+                  <SettingRow title="仅接管网段" description="只接管这些网段；留空表示全部接管。">
+                    <input
+                      value={form.tunIncludeCidrs}
+                      onChange={(event) => setForm((prev) => ({ ...prev, tunIncludeCidrs: event.target.value }))}
+                      placeholder="0.0.0.0/1, 128.0.0.0/1"
+                      className="focus-ring h-9 w-[300px] max-w-full rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink placeholder:text-muted/50"
+                    />
                   </SettingRow>
                   {!form.tunAutoRoute ? (
                     <p className="mt-2 rounded-lg border border-danger/20 bg-danger/6 px-3 py-2 text-[10px] leading-relaxed text-danger">

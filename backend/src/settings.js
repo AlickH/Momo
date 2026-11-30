@@ -37,6 +37,14 @@ const DEFAULTS = Object.freeze({
   tunStack: 'gvisor',
   tunAutoRoute: true,
   tunDnsHijack: true,
+  tunDevice: 'momo0',
+  tunMtu: 9000,
+  tunStrictRoute: false,
+  tunAutoDetectInterface: true,
+  tunGso: true,
+  tunGsoMaxSize: 65536,
+  tunExcludeCidrs: '',
+  tunIncludeCidrs: '',
   externalController: false,
   externalControllerPort: 9090,
   externalControllerSecret: '',
@@ -172,11 +180,34 @@ function validateSettings(input) {
     if (!TUN_STACKS.has(input.tunStack)) errors.push('TUN 栈必须是 gvisor、system 或 mixed');
     else result.tunStack = input.tunStack;
   }
-  for (const key of ['tunAutoRoute', 'tunDnsHijack']) {
+  for (const key of ['tunAutoRoute', 'tunDnsHijack', 'tunStrictRoute', 'tunAutoDetectInterface', 'tunGso']) {
     if (input[key] !== undefined) {
       if (typeof input[key] !== 'boolean') errors.push(`${key} 必须是布尔值`);
       else result[key] = input[key];
     }
+  }
+  if (input.tunDevice !== undefined) {
+    const device = String(input.tunDevice).trim();
+    if (!/^[a-zA-Z][a-zA-Z0-9_-]{0,14}$/.test(device)) errors.push('TUN 设备名必须以字母开头，最多 15 个字符');
+    else result.tunDevice = device;
+  }
+  if (input.tunMtu !== undefined) {
+    const mtu = Number(input.tunMtu);
+    if (!Number.isInteger(mtu) || mtu < 576 || mtu > 65535) errors.push('MTU 必须在 576 到 65535 之间');
+    else result.tunMtu = mtu;
+  }
+  if (input.tunGsoMaxSize !== undefined) {
+    const size = Number(input.tunGsoMaxSize);
+    if (!Number.isInteger(size) || size < 1024 || size > 65536) errors.push('GSO 最大分段必须在 1024 到 65536 之间');
+    else result.tunGsoMaxSize = size;
+  }
+  for (const key of ['tunExcludeCidrs', 'tunIncludeCidrs']) {
+    if (input[key] === undefined) continue;
+    if (typeof input[key] !== 'string') { errors.push(`${key} 必须是字符串`); continue; }
+    const items = input[key].split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
+    const invalid = items.find((item) => !/^\d{1,3}(\.\d{1,3}){3}\/\d{1,2}$/.test(item) && !/^[0-9a-fA-F:]+\/\d{1,3}$/.test(item));
+    if (invalid) errors.push(`${key} 中有无效网段：${invalid}`);
+    else result[key] = input[key];
   }
   if (input.portForwards !== undefined) {
     if (!Array.isArray(input.portForwards) || input.portForwards.length > 20) {

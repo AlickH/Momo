@@ -37,6 +37,14 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     tunStack: 'gvisor',
     tunAutoRoute: true,
     tunDnsHijack: true,
+    tunDevice: 'momo0',
+    tunMtu: 9000,
+    tunStrictRoute: false,
+    tunAutoDetectInterface: true,
+    tunGso: true,
+    tunGsoMaxSize: 65536,
+    tunExcludeCidrs: '',
+    tunIncludeCidrs: '',
     externalController: false,
     externalControllerPort: 9090,
     externalControllerSecret: '',
@@ -71,6 +79,11 @@ test('validateSettings applies defaults and rejects invalid values', () => {
   assert.equal(validateSettings({ proxyMode: 'redir', redirPort: 7893 }).redirPort, 7893);
   assert.throws(() => validateSettings({ proxyMode: 'nope' }), /透明代理/);
   assert.throws(() => validateSettings({ tunStack: 'nope' }), /TUN 栈/);
+  assert.equal(validateSettings({ tunMtu: 1500 }).tunMtu, 1500);
+  assert.throws(() => validateSettings({ tunMtu: 100 }), /MTU/);
+  assert.throws(() => validateSettings({ tunDevice: '1bad' }), /TUN 设备名/);
+  assert.equal(validateSettings({ tunExcludeCidrs: '192.168.0.0/16, 10.0.0.0/8' }).tunExcludeCidrs, '192.168.0.0/16, 10.0.0.0/8');
+  assert.throws(() => validateSettings({ tunIncludeCidrs: 'not-a-cidr' }), /无效网段/);
   assert.throws(() => validateSettings({ redirPort: 53 }), /Redir 端口/);
   assert.equal(validateSettings({ testTimeout: 3000 }).testTimeout, 3000);
   assert.throws(() => validateSettings({ testUrl: 'ftp://example.com' }), /测速地址/);

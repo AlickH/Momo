@@ -38,6 +38,14 @@ export interface Settings {
   tunStack: 'gvisor' | 'system' | 'mixed';
   tunAutoRoute: boolean;
   tunDnsHijack: boolean;
+  tunDevice: string;
+  tunMtu: number;
+  tunStrictRoute: boolean;
+  tunAutoDetectInterface: boolean;
+  tunGso: boolean;
+  tunGsoMaxSize: number;
+  tunExcludeCidrs: string;
+  tunIncludeCidrs: string;
   externalController: boolean;
   externalControllerPort: number;
   externalControllerSecret: string;

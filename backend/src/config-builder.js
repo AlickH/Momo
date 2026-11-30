@@ -119,10 +119,16 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
       enable: proxyMode === 'tun',
       ...(proxyMode === 'tun' ? {
         stack: settings.tunStack,
-        device: 'momo0',
+        device: settings.tunDevice,
+        mtu: settings.tunMtu,
         'auto-route': settings.tunAutoRoute,
-        'auto-detect-interface': settings.tunAutoRoute,
+        'auto-detect-interface': settings.tunAutoDetectInterface,
+        'strict-route': settings.tunStrictRoute,
         'dns-hijack': settings.tunDnsHijack ? ['any:53'] : [],
+        gso: settings.tunGso,
+        ...(settings.tunGso ? { 'gso-max-size': settings.tunGsoMaxSize } : {}),
+        ...(splitList(settings.tunExcludeCidrs).length ? { 'route-exclude-address': splitList(settings.tunExcludeCidrs) } : {}),
+        ...(splitList(settings.tunIncludeCidrs).length ? { 'route-address': splitList(settings.tunIncludeCidrs) } : {}),
       } : {}),
     };
   }

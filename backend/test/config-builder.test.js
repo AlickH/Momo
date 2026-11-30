@@ -98,6 +98,26 @@ test('buildRuntimeConfig enables and disables TUN/Redir from app settings', () =
   assert.deepEqual(enabled.tun['dns-hijack'], ['any:53']);
   assert.equal(enabled['redir-port'], 0);
 
+  const advanced = YAML.parse(buildRuntimeConfig(null, {
+    ...SETTINGS,
+    proxyMode: 'tun',
+    tunDevice: 'momo9',
+    tunMtu: 1500,
+    tunStrictRoute: true,
+    tunAutoDetectInterface: false,
+    tunGso: false,
+    tunExcludeCidrs: '192.168.0.0/16, 10.0.0.0/8',
+    tunIncludeCidrs: '0.0.0.0/1',
+  }, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(advanced.tun.device, 'momo9');
+  assert.equal(advanced.tun.mtu, 1500);
+  assert.equal(advanced.tun['strict-route'], true);
+  assert.equal(advanced.tun['auto-detect-interface'], false);
+  assert.equal(advanced.tun.gso, false);
+  assert.equal(advanced.tun['gso-max-size'], undefined);
+  assert.deepEqual(advanced.tun['route-exclude-address'], ['192.168.0.0/16', '10.0.0.0/8']);
+  assert.deepEqual(advanced.tun['route-address'], ['0.0.0.0/1']);
+
   const redir = YAML.parse(buildRuntimeConfig(null, { ...SETTINGS, proxyMode: 'redir', redirPort: 7892 }, { controllerPort: 19090, secret: 'x' }));
   assert.equal(redir.tun, undefined);
   assert.equal(redir['redir-port'], 7892);
