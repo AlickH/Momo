@@ -100,6 +100,7 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
     'external-controller': `${controllerHost}:${controllerPort}`,
     secret,
     'geo-auto-update': false,
+    'find-process-mode': settings.findProcessMode || 'off',
     profile: {
       ...(isPlainObject(base.profile) ? base.profile : {}),
       'store-selected': true,

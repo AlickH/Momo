@@ -71,6 +71,7 @@ class MomoService {
     this.transparentBusy = false;
     this.core = new CoreManager({
       bin: env.coreBin,
+      gcMemoryLimit: `${this.settings.get().coreMemoryLimitMb || 256}MiB`,
       dataDir: this.coreDir,
       logger,
       appUid: env.appUid,
@@ -354,15 +355,7 @@ class MomoService {
     const active = this.profiles.active();
     const core = this.core.snapshot();
     const traffic = this.stats.snapshot();
-    let connectionCount = 0;
-    if (core.state === 'running' && this.core.controller) {
-      try {
-        const data = await this.core.controller.connections();
-        connectionCount = Array.isArray(data?.connections) ? data.connections.length : 0;
-      } catch {
-        connectionCount = 0;
-      }
-    }
+    const connectionCount = this.stats.activeConnections.size;
     return {
       core,
       settings: this.settings.get(),

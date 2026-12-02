@@ -47,6 +47,8 @@ const DEFAULTS = Object.freeze({
   tunGsoMaxSize: 65536,
   tunExcludeCidrs: '',
   tunIncludeCidrs: '',
+  findProcessMode: 'off',
+  coreMemoryLimitMb: 256,
   externalController: false,
   externalControllerPort: 9090,
   externalControllerSecret: '',
@@ -79,6 +81,7 @@ const MODES = new Set(['rule', 'global', 'direct']);
 const IP_CHECK_APIS = new Set(['auto', 'ipip.net', 'ip.sb', 'ipwho.is', 'ipapi.is']);
 const LOG_LEVELS = new Set(['debug', 'info', 'warning', 'error', 'silent']);
 const DNS_ENHANCED_MODES = new Set(['fake-ip', 'redir-host', 'normal']);
+const FIND_PROCESS_MODES = new Set(['off', 'strict', 'always']);
 
 function splitList(value) {
   return String(value || '').split(/[\s,]+/).map((item) => item.trim()).filter(Boolean);
@@ -193,6 +196,15 @@ function validateSettings(input) {
   if (input.tunStack !== undefined) {
     if (!TUN_STACKS.has(input.tunStack)) errors.push('TUN 栈必须是 gvisor、system 或 mixed');
     else result.tunStack = input.tunStack;
+  }
+  if (input.findProcessMode !== undefined) {
+    if (!FIND_PROCESS_MODES.has(input.findProcessMode)) errors.push('进程查找模式无效');
+    else result.findProcessMode = input.findProcessMode;
+  }
+  if (input.coreMemoryLimitMb !== undefined) {
+    const limit = Number(input.coreMemoryLimitMb);
+    if (!Number.isInteger(limit) || limit < 64 || limit > 4096) errors.push('内核内存上限必须在 64 到 4096 MB 之间');
+    else result.coreMemoryLimitMb = limit;
   }
   for (const key of ['tunAutoRoute', 'tunDnsHijack', 'tunStrictRoute', 'tunAutoDetectInterface', 'tunGso']) {
     if (input[key] !== undefined) {

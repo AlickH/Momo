@@ -1,4 +1,26 @@
 const HISTORY_SIZE = 120;
+const POLL_INTERVAL_MS = 3000;
+const IDLE_POLL_INTERVAL_MS = 15000;
+const HISTORY_LIMIT = 300;
+
+function summarizeConnection(item) {
+  return {
+    id: item.id,
+    host: item.metadata?.host || item.metadata?.sniffHost || '',
+    destinationIP: item.metadata?.destinationIP || '',
+    destinationPort: item.metadata?.destinationPort || '',
+    sourceIP: item.metadata?.sourceIP || '',
+    network: item.metadata?.network || '',
+    type: item.metadata?.type || '',
+    process: item.metadata?.process || '',
+    rule: item.rule || '',
+    chains: Array.isArray(item.chains) ? item.chains.slice(0, 1) : [],
+    upload: item.upload || 0,
+    download: item.download || 0,
+    start: item.start || '',
+    closedAt: Date.now(),
+  };
+}
 
 class StatsMonitor {
   constructor({ logger }) {
@@ -35,11 +57,17 @@ class StatsMonitor {
     }));
     this.activeConnections = new Map();
     this.connectionHistory = [];
+    this.polling = false;
+    this.hasSubscribers = false;
   }
 
   onSample(listener) {
     this.listeners.add(listener);
-    return () => this.listeners.delete(listener);
+    this.setSubscribers(this.listeners.size);
+    return () => {
+      this.listeners.delete(listener);
+      this.setSubscribers(this.listeners.size);
+    };
   }
 
   emitSample() {
@@ -61,13 +89,23 @@ class StatsMonitor {
     const generation = ++this.generation;
     this.connectTraffic(controller, generation);
     this.connectMemory(controller, generation);
-    this.connectionsTimer = setInterval(() => { void this.pollConnections(); }, 1000);
+    this.connectionsTimer = setInterval(() => { void this.pollConnections(); }, POLL_INTERVAL_MS);
     this.connectionsTimer.unref();
     void this.pollConnections();
   }
 
+  setSubscribers(count) {
+    const active = count > 0;
+    if (active === this.hasSubscribers) return;
+    this.hasSubscribers = active;
+    if (this.connectionsTimer) clearInterval(this.connectionsTimer);
+    this.connectionsTimer = setInterval(() => { void this.pollConnections(); }, active ? POLL_INTERVAL_MS : IDLE_POLL_INTERVAL_MS);
+    this.connectionsTimer.unref();
+  }
+
   async pollConnections() {
-    if (!this.controller) return;
+    if (!this.controller || this.polling) return;
+    this.polling = true;
     try {
       const data = await this.controller.connections();
       const current = Array.isArray(data?.connections) ? data.connections : [];
@@ -79,11 +117,11 @@ class StatsMonitor {
       }
       for (const [id, item] of this.activeConnections) {
         if (currentIds.has(id)) continue;
-        this.connectionHistory.push({ ...item, closedAt: Date.now() });
+        this.connectionHistory.push(summarizeConnection(item));
         this.activeConnections.delete(id);
       }
-      if (this.connectionHistory.length > 1000) {
-        this.connectionHistory.splice(0, this.connectionHistory.length - 1000);
+      if (this.connectionHistory.length > HISTORY_LIMIT) {
+        this.connectionHistory.splice(0, this.connectionHistory.length - HISTORY_LIMIT);
       }
       this.connectionsHistory.push({ t: Date.now(), value: current.length });
       if (this.connectionsHistory.length > HISTORY_SIZE) {
@@ -91,6 +129,8 @@ class StatsMonitor {
       }
     } catch {
       // Keep the last value while the controller is unavailable.
+    } finally {
+      this.polling = false;
     }
   }
 
@@ -146,7 +186,9 @@ class StatsMonitor {
     socket.onerror = () => {};
     socket.onclose = () => {
       if (generation !== this.generation || !this.controller) return;
-      setTimeout(() => {
+      if (this.memoryReconnectTimer) clearTimeout(this.memoryReconnectTimer);
+      this.memoryReconnectTimer = setTimeout(() => {
+        this.memoryReconnectTimer = null;
         if (generation === this.generation && this.controller) this.connectMemory(this.controller, generation);
       }, 1000);
     };
@@ -155,6 +197,8 @@ class StatsMonitor {
   detach() {
     this.generation += 1;
     if (this.reconnectTimer) clearTimeout(this.reconnectTimer);
+    if (this.memoryReconnectTimer) clearTimeout(this.memoryReconnectTimer);
+    this.memoryReconnectTimer = null;
     if (this.connectionsTimer) clearInterval(this.connectionsTimer);
     this.connectionsTimer = null;
     this.reconnectTimer = null;

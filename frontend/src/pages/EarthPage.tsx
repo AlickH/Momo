@@ -9,6 +9,8 @@ import { Badge, Button, Card, EmptyState, Skeleton } from '../components/ui';
 import type { ConnectionsData, GeoLocation, NodeGeo } from '../types';
 import { useI18n } from '../context/I18nContext';
 
+const LOCATION_CACHE_LIMIT = 500;
+
 interface Marker extends GeoLocation {
   count: number;
   download: number;
@@ -59,16 +61,32 @@ export function EarthPage() {
     return [...map.values()].sort((a, b) => b.count - a.count).slice(0, 60);
   }, [connections.data]);
 
+  const missedRef = useRef(new Set<string>());
+
   useEffect(() => {
-    const missing = grouped.filter((marker) => !locations[marker.ip]).map((marker) => marker.ip);
+    const missing = grouped
+      .map((marker) => marker.ip)
+      .filter((ip) => !locations[ip] && !missedRef.current.has(ip));
     if (!missing.length) return;
     let cancelled = false;
     setResolving(true);
     api.post<{ locations: Record<string, GeoLocation> }>('geo/resolve', { ips: missing }, { timeoutMs: 30000 })
       .then((result) => {
-        if (!cancelled) setLocations((previous) => ({ ...previous, ...result.locations }));
+        if (cancelled) return;
+        for (const ip of missing) {
+          if (!result.locations[ip]) missedRef.current.add(ip);
+        }
+        setLocations((previous) => {
+          const merged = { ...previous, ...result.locations };
+          const keys = Object.keys(merged);
+          if (keys.length <= LOCATION_CACHE_LIMIT) return merged;
+          const keep = new Set(keys.slice(-LOCATION_CACHE_LIMIT));
+          return Object.fromEntries(keys.filter((key) => keep.has(key)).map((key) => [key, merged[key]]));
+        });
       })
-      .catch(() => {})
+      .catch(() => {
+        for (const ip of missing) missedRef.current.add(ip);
+      })
       .finally(() => { if (!cancelled) setResolving(false); });
     return () => { cancelled = true; };
   }, [grouped, locations]);
@@ -120,10 +138,10 @@ export function EarthPage() {
     return [...map.values()].sort((a, b) => b.count - a.count);
   }, [nodeData]);
 
-  const markers: GlobeMarker[] = grouped
+  const markers: GlobeMarker[] = useMemo(() => grouped
     .map((marker) => ({ ...marker, ...(locations[marker.ip] ?? {}) }))
     .filter((marker) => Number.isFinite(marker.lat) && Number.isFinite(marker.lon) && (marker.lat !== 0 || marker.lon !== 0))
-    .map((marker) => ({ lat: marker.lat, lon: marker.lon, city: marker.city, country: marker.country, countryCode: marker.countryCode, count: marker.count, node: marker.node }));
+    .map((marker) => ({ lat: marker.lat, lon: marker.lon, city: marker.city, country: marker.country, countryCode: marker.countryCode, count: marker.count, node: marker.node })), [grouped, locations]);
 
   const total = connections.data?.connections.length ?? 0;
   const displayMarkers = dataMode === 'nodes' ? nodeMarkers : markers;

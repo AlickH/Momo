@@ -48,6 +48,8 @@ export interface Settings {
   tunGsoMaxSize: number;
   tunExcludeCidrs: string;
   tunIncludeCidrs: string;
+  findProcessMode: 'off' | 'strict' | 'always';
+  coreMemoryLimitMb: number;
   externalController: boolean;
   externalControllerPort: number;
   externalControllerSecret: string;

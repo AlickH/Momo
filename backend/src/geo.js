@@ -18,6 +18,7 @@ function cityReaderFor(dbPath) {
   if (!dbPath || !fs.existsSync(dbPath)) return null;
   const cached = cityReaders.get(dbPath);
   if (cached && cached.mtimeMs === fs.statSync(dbPath).mtimeMs) return cached.reader;
+  cached?.reader?.close?.();
   const reader = new IP2Location();
   reader.open(dbPath);
   cityReaders.set(dbPath, { reader, mtimeMs: fs.statSync(dbPath).mtimeMs });

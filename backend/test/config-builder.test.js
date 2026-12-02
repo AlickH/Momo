@@ -161,6 +161,17 @@ test('buildRuntimeConfig applies DNS override settings', () => {
   assert.deepEqual(config.dns.hosts['multi.lan'], ['10.0.0.1', '10.0.0.2']);
 });
 
+test('buildRuntimeConfig writes find-process-mode and TUN memory friendly defaults', () => {
+  const off = YAML.parse(buildRuntimeConfig(null, { ...SETTINGS, findProcessMode: 'off' }, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(off['find-process-mode'], 'off');
+
+  const strict = YAML.parse(buildRuntimeConfig(null, { ...SETTINGS, findProcessMode: 'strict' }, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(strict['find-process-mode'], 'strict');
+
+  const fallback = YAML.parse(buildRuntimeConfig(null, SETTINGS, { controllerPort: 19090, secret: 'x' }));
+  assert.equal(fallback['find-process-mode'], 'off');
+});
+
 test('buildRuntimeConfig prepends custom rules', () => {
   const config = YAML.parse(buildRuntimeConfig({ rules: ['MATCH,DIRECT'] }, { ...SETTINGS, customRules: 'DOMAIN-SUFFIX,example.com,PROXY\n# comment\n' }, { controllerPort: 19090, secret: 'x' }));
   assert.deepEqual(config.rules, ['DOMAIN-SUFFIX,example.com,PROXY', 'MATCH,DIRECT']);

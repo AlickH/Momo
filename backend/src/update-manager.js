@@ -36,10 +36,6 @@ function compareVersions(left, right) {
   return 0;
 }
 
-function sha256(buffer) {
-  return crypto.createHash('sha256').update(buffer).digest('hex');
-}
-
 class UpdateManager {
   constructor({ logger, currentVersion, arch = process.arch, stagingDir, appcenterBin = 'appcenter-cli' }) {
     this.logger = logger;
@@ -111,19 +107,29 @@ class UpdateManager {
     });
     if (!response.ok) throw new AppError(`下载失败：HTTP ${response.status}`, { status: 502, code: 'update_download_failed' });
     const total = Number(response.headers.get('content-length')) || 0;
-    const chunks = [];
+    const hash = crypto.createHash('sha256');
     let received = 0;
-    for await (const chunk of response.body) {
-      chunks.push(chunk);
-      received += chunk.length;
-      if (total) {
-        this.state.progress = Math.min(95, Math.round((received / total) * 90));
-        this.state.message = `已下载 ${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB`;
+    const handle = await fs.open(target, 'w');
+    try {
+      const stream = handle.createWriteStream();
+      for await (const chunk of response.body) {
+        hash.update(chunk);
+        received += chunk.length;
+        if (!stream.write(chunk)) {
+          await new Promise((resolve) => stream.once('drain', resolve));
+        }
+        if (total) {
+          this.state.progress = Math.min(95, Math.round((received / total) * 90));
+          this.state.message = `已下载 ${(received / 1048576).toFixed(1)} / ${(total / 1048576).toFixed(1)} MB`;
+        }
       }
+      await new Promise((resolve, reject) => {
+        stream.end((error) => (error ? reject(error) : resolve()));
+      });
+    } finally {
+      await handle.close();
     }
-    const buffer = Buffer.concat(chunks);
-    await fs.writeFile(target, buffer);
-    return buffer;
+    return { digest: hash.digest('hex'), size: received };
   }
 
   async start() {
@@ -151,7 +157,7 @@ class UpdateManager {
     await fs.mkdir(this.stagingDir, { recursive: true });
     const target = path.join(this.stagingDir, info.asset.name);
     this.state = { ...this.state, phase: 'downloading', progress: 0, message: '开始下载' };
-    const buffer = await this.download(info.asset.url, target);
+    const downloaded = await this.download(info.asset.url, target);
 
     this.state = { ...this.state, phase: 'verifying', progress: 95, message: '正在校验' };
     if (info.checksumsUrl) {
@@ -163,7 +169,7 @@ class UpdateManager {
         .split('\n')
         .map((line) => line.trim().split(/\s+/))
         .find((parts) => parts[1] === info.asset.name)?.[0];
-      if (expected && sha256(buffer) !== expected) {
+      if (expected && downloaded.digest !== expected) {
         await fs.rm(target, { force: true });
         throw new AppError('安装包校验失败', { status: 500, code: 'update_checksum_failed' });
       }

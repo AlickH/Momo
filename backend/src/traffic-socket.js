@@ -2,6 +2,8 @@ const crypto = require('node:crypto');
 const { WebSocketServer } = require('ws');
 
 const TOKEN_TTL_MS = 60_000;
+const HEARTBEAT_INTERVAL_MS = 30_000;
+const MAX_BUFFERED_BYTES = 512 * 1024;
 const tokens = new Map();
 
 function issueToken() {
@@ -41,13 +43,31 @@ function attachTrafficSocket(server, { service, logger }) {
     }
     wss.handleUpgrade(req, socket, head, (client) => {
       const send = (snapshot) => {
-        if (client.readyState === 1) client.send(JSON.stringify(snapshot));
+        if (client.readyState !== 1) return;
+        if (client.bufferedAmount > MAX_BUFFERED_BYTES) return;
+        client.send(JSON.stringify(snapshot));
       };
       send(service.stats.snapshot());
       const unsubscribe = service.stats.onSample(send);
       const cleanup = () => unsubscribe();
       client.on('close', cleanup);
       client.on('error', cleanup);
+      client.on('pong', () => { client.isAlive = true; });
+      client.isAlive = true;
+      const heartbeat = setInterval(() => {
+        if (client.isAlive === false) {
+          clearInterval(heartbeat);
+          client.terminate();
+          return;
+        }
+        client.isAlive = false;
+        try {
+          client.ping();
+        } catch {
+          clearInterval(heartbeat);
+        }
+      }, HEARTBEAT_INTERVAL_MS);
+      client.on('close', () => clearInterval(heartbeat));
       logger.info('app', '实时流量 WebSocket 已连接');
     });
   });

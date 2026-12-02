@@ -8,7 +8,17 @@ const { findFreePort, randomSecret, sleep } = require('./util');
 const START_TIMEOUT_MS = 60000;
 
 class CoreManager extends EventEmitter {
-  constructor({ bin, dataDir, logger, prepareConfig, resolveController = null, appUid = null, appGid = null }) {
+  constructor({
+    bin,
+    dataDir,
+    logger,
+    prepareConfig,
+    resolveController = null,
+    appUid = null,
+    appGid = null,
+    gcMemoryLimit = '256MiB',
+    gcPercent = '60',
+  }) {
     super();
     this.bin = bin;
     this.dataDir = dataDir;
@@ -17,6 +27,8 @@ class CoreManager extends EventEmitter {
     this.resolveController = resolveController;
     this.appUid = appUid;
     this.appGid = appGid;
+    this.gcMemoryLimit = gcMemoryLimit;
+    this.gcPercent = gcPercent;
     this.child = null;
     this.controller = null;
     this.state = 'stopped';
@@ -102,7 +114,11 @@ class CoreManager extends EventEmitter {
     const controller = new ControllerClient({ port: controllerPort, secret });
     const spawnOptions = {
       cwd: this.dataDir,
-      env: { ...process.env },
+      env: {
+        ...process.env,
+        GOMEMLIMIT: process.env.GOMEMLIMIT || this.gcMemoryLimit,
+        GOGC: process.env.GOGC || this.gcPercent,
+      },
       stdio: ['ignore', 'pipe', 'pipe'],
     };
     if (process.getuid?.() === 0 && this.appUid) {

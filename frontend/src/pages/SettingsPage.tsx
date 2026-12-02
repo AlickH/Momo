@@ -738,7 +738,29 @@ export function SettingsPage() {
                   <SettingRow title={t('settings.dnsHijack')} description={t('settings.dnsHijackDesc')}>
                     <Switch checked={form.tunDnsHijack} onChange={(value) => setForm((prev) => ({ ...prev, tunDnsHijack: value }))} label={t('settings.dnsHijack')} />
                   </SettingRow>
-                  <SettingRow title={t('settings.deviceName')} description={t('settings.deviceNameDesc')}>
+                  <SettingRow title={t('settings.findProcessMode')} description={t('settings.findProcessModeDesc')}>
+                <select
+                  value={form.findProcessMode}
+                  onChange={(event) => setForm((prev) => ({ ...prev, findProcessMode: event.target.value as Settings['findProcessMode'] }))}
+                  className="focus-ring h-9 rounded-lg border border-line/10 bg-surface2 px-2.5 text-xs text-ink"
+                >
+                  <option value="off">{t('settings.processOff')}</option>
+                  <option value="strict">{t('settings.processStrict')}</option>
+                  <option value="always">{t('settings.processAlways')}</option>
+                </select>
+              </SettingRow>
+              <SettingRow title={t('settings.coreMemoryLimit')} description={t('settings.coreMemoryLimitDesc')}>
+                <input
+                  type="number"
+                  min={64}
+                  max={4096}
+                  step={64}
+                  value={form.coreMemoryLimitMb}
+                  onChange={(event) => setForm((prev) => ({ ...prev, coreMemoryLimitMb: Number(event.target.value) }))}
+                  className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink tabular"
+                />
+              </SettingRow>
+              <SettingRow title={t('settings.deviceName')} description={t('settings.deviceNameDesc')}>
                     <input
                       value={form.tunDevice}
                       onChange={(event) => setForm((prev) => ({ ...prev, tunDevice: event.target.value }))}

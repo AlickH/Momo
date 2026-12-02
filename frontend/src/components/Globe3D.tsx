@@ -19,6 +19,23 @@ export interface GlobeMarker {
 
 const RADIUS = 1.8;
 
+function disposeMaterial(material: THREE.Material | THREE.Material[] | undefined) {
+  if (!material) return;
+  if (Array.isArray(material)) material.forEach((item) => item.dispose());
+  else material.dispose();
+}
+
+function disposeGroup(group: THREE.Group) {
+  for (const child of [...group.children]) {
+    if (child instanceof THREE.Mesh || child instanceof THREE.Line || child instanceof THREE.Points) {
+      child.geometry?.dispose();
+      disposeMaterial(child.material as THREE.Material | THREE.Material[] | undefined);
+    }
+    if (child instanceof CSS2DObject) child.element?.remove();
+    group.remove(child);
+  }
+}
+
 function toVector(lat: number, lon: number, radius = RADIUS): THREE.Vector3 {
   const phi = ((90 - lat) * Math.PI) / 180;
   const theta = ((lon + 180) * Math.PI) / 180;
@@ -179,9 +196,7 @@ export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: G
       scene.traverse((object) => {
         if (object instanceof THREE.Mesh || object instanceof THREE.Points || object instanceof THREE.Line) {
           object.geometry?.dispose();
-          const material = object.material as THREE.Material | THREE.Material[] | undefined;
-          if (Array.isArray(material)) material.forEach((item) => item.dispose());
-          else material?.dispose();
+          disposeMaterial(object.material as THREE.Material | THREE.Material[] | undefined);
         }
       });
       labelRenderer.domElement.remove();
@@ -193,6 +208,8 @@ export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: G
   useEffect(() => {
     const state = sceneRef.current;
     if (!state) return;
+    disposeGroup(state.markerGroup);
+    disposeGroup(state.arcGroup);
     state.markerGroup.clear();
     state.arcGroup.clear();
     const markerMaterial = new THREE.MeshBasicMaterial({ color: 0x4da3ff });
@@ -229,6 +246,10 @@ export function Globe3D({ markers, origin }: { markers: GlobeMarker[]; origin: G
     } else {
       for (const marker of markers) addMarker(marker, markerMaterial, true);
     }
+    return () => {
+      disposeMaterial(markerMaterial);
+      disposeMaterial(originMaterial);
+    };
   }, [markers, origin]);
 
   return (

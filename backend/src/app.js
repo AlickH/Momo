@@ -113,14 +113,32 @@ function createApp({ env, service, logger }) {
     res.setHeader('X-Accel-Buffering', 'no');
     res.flushHeaders();
     res.write('retry: 1000\n\n');
-    const send = (snapshot) => res.write(`data: ${JSON.stringify(snapshot)}\n\n`);
+    let closed = false;
+    const write = (chunk) => {
+      if (closed || res.destroyed || res.writableEnded) return false;
+      try {
+        return res.write(chunk);
+      } catch {
+        return false;
+      }
+    };
+    const send = (snapshot) => {
+      if (!write(`data: ${JSON.stringify(snapshot)}\n\n`)) return;
+    };
     send(service.stats.snapshot());
     const unsubscribe = service.stats.onSample(send);
-    const heartbeat = setInterval(() => res.write(': ping\n\n'), 15000);
-    req.on('close', () => {
+    const heartbeat = setInterval(() => write(': ping\n\n'), 15000);
+    heartbeat.unref?.();
+    const cleanup = () => {
+      if (closed) return;
+      closed = true;
       clearInterval(heartbeat);
       unsubscribe();
-    });
+    };
+    req.on('close', cleanup);
+    req.on('aborted', cleanup);
+    res.on('close', cleanup);
+    res.on('error', cleanup);
   });
   api.get('/connections', asyncRoute(async (req, res) => res.json(await service.getConnections())));
   api.get('/connections/history', asyncRoute(async (req, res) => res.json(service.getConnectionHistory(String(req.query.by || 'sourceIP')))));

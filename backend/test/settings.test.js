@@ -47,6 +47,8 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     tunGsoMaxSize: 65536,
     tunExcludeCidrs: '',
     tunIncludeCidrs: '',
+    findProcessMode: 'off',
+    coreMemoryLimitMb: 256,
     externalController: false,
     externalControllerPort: 9090,
     externalControllerSecret: '',
@@ -98,6 +100,10 @@ test('validateSettings applies defaults and rejects invalid values', () => {
   assert.throws(() => validateSettings({ tunDevice: '1bad' }), /TUN 设备名/);
   assert.equal(validateSettings({ tunExcludeCidrs: '192.168.0.0/16, 10.0.0.0/8' }).tunExcludeCidrs, '192.168.0.0/16, 10.0.0.0/8');
   assert.throws(() => validateSettings({ tunIncludeCidrs: 'not-a-cidr' }), /无效网段/);
+  assert.equal(validateSettings({ findProcessMode: 'always' }).findProcessMode, 'always');
+  assert.throws(() => validateSettings({ findProcessMode: 'nope' }), /进程查找模式/);
+  assert.equal(validateSettings({ coreMemoryLimitMb: 180 }).coreMemoryLimitMb, 180);
+  assert.throws(() => validateSettings({ coreMemoryLimitMb: 32 }), /内核内存上限/);
   assert.throws(() => validateSettings({ redirPort: 53 }), /Redir 端口/);
   assert.equal(validateSettings({ testTimeout: 3000 }).testTimeout, 3000);
   assert.throws(() => validateSettings({ testUrl: 'ftp://example.com' }), /测速地址/);
