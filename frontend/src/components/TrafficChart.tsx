@@ -6,6 +6,7 @@ import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useApp } from '../context/AppContext';
+import { useNow } from '../hooks/useNow';
 import { formatRate } from '../lib/format';
 import type { TrafficPoint } from '../types';
 
@@ -13,6 +14,7 @@ echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 const WINDOW_MS = 60_000;
 const Y_FLOOR = 60 * 1024;
+const TICK_MS = 250;
 
 function cssColor(name: string, alpha = 1): string {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -39,14 +41,15 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
   const { theme } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const now = useNow(TICK_MS);
 
   const points = useMemo(() => {
-    const latest = history.at(-1)?.t ?? Date.now();
+    const latest = Math.max(now, history.at(-1)?.t ?? now);
     return history.filter((point) => point.t >= latest - WINDOW_MS - 2000);
-  }, [history]);
+  }, [history, now]);
 
   const option = useMemo<EChartsCoreOption>(() => {
-    const latest = points.at(-1)?.t ?? Date.now();
+    const right = Math.max(now, points.at(-1)?.t ?? now);
     const upColor = cssColor('--chart-up');
     const downColor = cssColor('--chart-down');
     const textMuted = cssColor('--muted', 0.8);
@@ -54,7 +57,7 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
     return {
       animation: true,
       animationDuration: 400,
-      animationDurationUpdate: 1000,
+      animationDurationUpdate: TICK_MS,
       animationEasingUpdate: 'linear',
       grid: { left: 48, top: 14, right: 14, bottom: 28 },
       tooltip: {
@@ -73,8 +76,8 @@ export function TrafficChart({ history }: { history: TrafficPoint[] }) {
       },
       xAxis: {
         type: 'time',
-        min: latest - WINDOW_MS,
-        max: latest - 1000,
+        min: right - WINDOW_MS,
+        max: right,
         axisLine: { show: false },
         axisTick: { show: false },
         splitLine: { show: false },

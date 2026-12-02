@@ -5,11 +5,13 @@ import { GridComponent, TooltipComponent } from 'echarts/components';
 import { CanvasRenderer } from 'echarts/renderers';
 import type { EChartsCoreOption } from 'echarts/core';
 import { useApp } from '../context/AppContext';
+import { useNow } from '../hooks/useNow';
 import type { HistoryPoint } from '../types';
 
 echarts.use([LineChart, GridComponent, TooltipComponent, CanvasRenderer]);
 
 const WINDOW_MS = 60_000;
+const TICK_MS = 250;
 
 function cssColor(name: string, alpha = 1): string {
   const raw = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
@@ -32,15 +34,16 @@ export function MiniChart({
   const { theme } = useApp();
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
+  const now = useNow(TICK_MS);
 
   const option = useMemo<EChartsCoreOption>(() => {
-    const points = history.slice(-62);
-    const latest = points.at(-1)?.t ?? Date.now();
+    const points = history.slice(-120);
+    const right = Math.max(now, points.at(-1)?.t ?? now);
     const color = cssColor(colorVar);
     return {
       animation: true,
       animationDuration: 300,
-      animationDurationUpdate: 1000,
+      animationDurationUpdate: TICK_MS,
       animationEasingUpdate: 'linear',
       grid: { left: 0, right: 0, top: 4, bottom: 2 },
       tooltip: {
@@ -61,8 +64,8 @@ export function MiniChart({
       },
       xAxis: {
         type: 'time',
-        min: latest - WINDOW_MS,
-        max: latest - 1000,
+        min: right - WINDOW_MS,
+        max: right,
         show: false,
       },
       yAxis: {
@@ -95,7 +98,7 @@ export function MiniChart({
         emphasis: { disabled: true },
       }],
     };
-  }, [history, colorVar, floor, format, theme]);
+  }, [history, colorVar, floor, format, theme, now]);
 
   useEffect(() => {
     const element = containerRef.current;
