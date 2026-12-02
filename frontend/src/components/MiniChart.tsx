@@ -35,10 +35,11 @@ export function MiniChart({
   const containerRef = useRef<HTMLDivElement>(null);
   const chartRef = useRef<echarts.ECharts | null>(null);
   const now = useNow(TICK_MS);
-
   const option = useMemo<EChartsCoreOption>(() => {
-    const points = history.slice(-120);
-    const right = Math.max(now, points.at(-1)?.t ?? now);
+    const points = history.filter((point) => point.t >= now - WINDOW_MS - 2000);
+    const last = points.at(-1);
+    const series = points.map((point) => ({ name: point.t, value: [point.t, point.value] }));
+    if (last && now > last.t) series.push({ name: now, value: [now, last.value] });
     const color = cssColor(colorVar);
     return {
       animation: true,
@@ -64,8 +65,8 @@ export function MiniChart({
       },
       xAxis: {
         type: 'time',
-        min: right - WINDOW_MS,
-        max: right,
+        min: now - WINDOW_MS,
+        max: now,
         show: false,
       },
       yAxis: {
@@ -94,7 +95,7 @@ export function MiniChart({
             ],
           },
         },
-        data: points.map((point) => ({ name: point.t, value: [point.t, point.value] })),
+        data: series,
         emphasis: { disabled: true },
       }],
     };
