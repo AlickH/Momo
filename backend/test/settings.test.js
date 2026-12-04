@@ -72,6 +72,7 @@ test('validateSettings applies defaults and rejects invalid values', () => {
     systemProxyNoProxy: '',
     customRules: '',
     portForwards: [],
+    bypassUids: [],
   });
   assert.equal(validateSettings({ mixedPort: 1080 }).mixedPort, 1080);
   assert.equal(validateSettings({ httpPort: 7891, socksPort: 7892 }).httpPort, 7891);
@@ -104,6 +105,9 @@ test('validateSettings applies defaults and rejects invalid values', () => {
   assert.throws(() => validateSettings({ findProcessMode: 'nope' }), /进程查找模式/);
   assert.equal(validateSettings({ coreMemoryLimitMb: 180 }).coreMemoryLimitMb, 180);
   assert.throws(() => validateSettings({ coreMemoryLimitMb: 32 }), /内核内存上限/);
+  assert.deepEqual(validateSettings({ bypassUids: [1900, 1900, 2000] }).bypassUids, [1900, 2000]);
+  assert.throws(() => validateSettings({ bypassUids: [0] }), /排除代理的用户 ID/);
+  assert.throws(() => validateSettings({ bypassUids: 'x' }), /排除代理的用户/);
   assert.throws(() => validateSettings({ redirPort: 53 }), /Redir 端口/);
   assert.equal(validateSettings({ testTimeout: 3000 }).testTimeout, 3000);
   assert.throws(() => validateSettings({ testUrl: 'ftp://example.com' }), /测速地址/);

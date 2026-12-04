@@ -73,6 +73,7 @@ export interface Settings {
   systemProxyNoProxy: string;
   customRules: string;
   portForwards: PortForward[];
+  bypassUids: number[];
 }
 
 export interface SubscriptionInfo {

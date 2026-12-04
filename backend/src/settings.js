@@ -72,6 +72,7 @@ const DEFAULTS = Object.freeze({
   systemProxyNoProxy: '',
   customRules: '',
   portForwards: [],
+  bypassUids: [],
 });
 
 const TUN_STACKS = new Set(['gvisor', 'system', 'mixed']);
@@ -263,6 +264,22 @@ function validateSettings(input) {
         });
       }
       result.portForwards = forwards;
+    }
+  }
+  if (input.bypassUids !== undefined) {
+    if (!Array.isArray(input.bypassUids) || input.bypassUids.length > 20) {
+      errors.push('排除代理的用户最多 20 条');
+    } else {
+      const uids = [];
+      for (const item of input.bypassUids) {
+        const uid = Number(item);
+        if (!Number.isInteger(uid) || uid < 1 || uid > 65535) {
+          errors.push('排除代理的用户 ID 必须在 1 到 65535 之间');
+          continue;
+        }
+        if (!uids.includes(uid)) uids.push(uid);
+      }
+      result.bypassUids = uids;
     }
   }
   if (input.customRules !== undefined) {

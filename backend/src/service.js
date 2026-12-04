@@ -92,10 +92,12 @@ class MomoService {
       if (state.state === 'running' && this.core.controller) {
         this.stats.attach({ controller: this.core.controller });
         void this.applyTransparentRules();
+        void this.applyBypassUids();
         void this.restoreRuleState();
       } else {
         this.stats.detach();
         void this.clearTransparentRules();
+        void this.clearBypassUids();
       }
     });
   }
@@ -222,6 +224,23 @@ class MomoService {
   async clearTransparentRules() {
     this.transparentState = { active: false, error: null };
     await this.transparent.clear();
+  }
+
+  async applyBypassUids() {
+    try {
+      const uids = this.settings.get().bypassUids;
+      await this.transparent.applyBypassUids(uids);
+    } catch (error) {
+      this.logger.error('transparent', `应用排除代理规则失败：${error.message}`);
+    }
+  }
+
+  async clearBypassUids() {
+    try {
+      await this.transparent.clearBypassUids();
+    } catch (error) {
+      this.logger.warn('transparent', `清理排除代理规则失败：${error.message}`);
+    }
   }
 
   async applyTransparentRules() {

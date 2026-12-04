@@ -30,6 +30,7 @@ import {
   ArrowRightLeft,
   Plus,
   Trash2,
+  X,
   Terminal,
 } from 'lucide-react';
 import { useApp, type ThemeMode } from '../context/AppContext';
@@ -68,6 +69,7 @@ export function SettingsPage() {
   const { t, locale, mode: localeMode, setMode: setLocaleMode } = useI18n();
   const now = useNow(1000);
   const saved = status!.settings;
+  const [bypassInput, setBypassInput] = useState(0);
   const [form, setForm] = useState<Settings>(saved);
   const [saving, setSaving] = useState(false);
   const [restarting, setRestarting] = useState(false);
@@ -815,6 +817,56 @@ export function SettingsPage() {
                       {t('settings.autoRouteWarning')}
                     </p>
                   ) : null}
+                  <SettingRow title={t('settings.bypassUids')} description={t('settings.bypassUidsDesc')}>
+                    <div className="flex flex-col items-end gap-2">
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="number"
+                          min={1}
+                          max={65535}
+                          value={bypassInput}
+                          onChange={(event) => setBypassInput(Number(event.target.value))}
+                          placeholder="1900"
+                          className="focus-ring h-9 w-24 rounded-lg border border-line/10 bg-surface2 px-2.5 text-right text-sm text-ink placeholder:text-muted/50 tabular"
+                        />
+                        <Button
+                          variant="secondary"
+                          size="sm"
+                          icon={<Plus className="h-3.5 w-3.5" />}
+                          onClick={() => {
+                            const uid = Number(bypassInput);
+                            if (!Number.isInteger(uid) || uid < 1 || uid > 65535) {
+                              toast(t('settings.bypassUidInvalid'), 'error');
+                              return;
+                            }
+                            setForm((prev) => prev.bypassUids.includes(uid) ? prev : ({ ...prev, bypassUids: [...prev.bypassUids, uid] }));
+                            setBypassInput(0);
+                          }}
+                        >
+                          {t('common.add')}
+                        </Button>
+                      </div>
+                      {form.bypassUids.length ? (
+                        <div className="flex flex-wrap justify-end gap-1.5">
+                          {form.bypassUids.map((uid) => (
+                            <span key={uid} className="flex items-center gap-1 rounded-md border border-line/12 bg-surface2 px-2 py-1 text-[11px] text-ink tabular">
+                              uid {uid}
+                              <button
+                                type="button"
+                                onClick={() => setForm((prev) => ({ ...prev, bypassUids: prev.bypassUids.filter((item) => item !== uid) }))}
+                                className="text-muted transition hover:text-danger"
+                                aria-label={t('common.delete')}
+                              >
+                                <X className="h-3 w-3" />
+                              </button>
+                            </span>
+                          ))}
+                        </div>
+                      ) : (
+                        <span className="text-[11px] text-muted/60">{t('settings.bypassUidsEmpty')}</span>
+                      )}
+                    </div>
+                  </SettingRow>
                   <p className="mt-2 rounded-lg border border-warning/15 bg-warning/6 px-3 py-2 text-[10px] leading-relaxed text-warning">
                     {t('settings.tunWarning')}
                   </p>

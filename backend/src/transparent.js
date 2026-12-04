@@ -3,6 +3,7 @@ const { AppError } = require('./errors');
 
 const TABLE = 'momo';
 const NFT_TIMEOUT_MS = 10000;
+const BYPASS_PRIORITY = 8999;
 
 const PRIVATE_V4 = '0.0.0.0/8, 10.0.0.0/8, 127.0.0.0/8, 169.254.0.0/16, 172.16.0.0/12, 192.168.0.0/16, 224.0.0.0/4, 240.0.0.0/4';
 const PRIVATE_V6 = '::1/128, fc00::/7, fe80::/10, ff00::/8';
@@ -32,14 +33,16 @@ function runNft(args, input) {
   });
 }
 
-function runIp(args) {
+function runIp(args, capture = false) {
   return new Promise((resolve, reject) => {
     const child = spawn('ip', args, { stdio: ['ignore', 'pipe', 'pipe'] });
+    let stdout = '';
     let stderr = '';
+    child.stdout.on('data', (chunk) => { stdout += chunk; });
     child.stderr.on('data', (chunk) => { stderr += chunk; });
     child.on('error', reject);
     child.on('close', (code) => {
-      if (code === 0) resolve();
+      if (code === 0) resolve(capture ? stdout : undefined);
       else reject(new Error(stderr.trim() || `ip 退出码 ${code}`));
     });
   });
@@ -164,6 +167,37 @@ class TransparentManager {
 `;
     await runNft(['-f', '-'], script);
     this.logger.info('transparent', `Redir 透明代理已启用，TCP 端口 ${redirPort}，DNS 端口 ${dnsPort}${lanTransparent ? '，已接管局域网转发' : ''}`);
+  }
+
+  async applyBypassUids(uids) {
+    if (process.getuid?.() !== 0) {
+      throw new AppError('排除代理需要 root 运行应用', { status: 500, code: 'bypass_root' });
+    }
+    await this.clearBypassUids();
+    if (!uids.length) return;
+    for (const uid of uids) {
+      await runIp(['rule', 'add', 'uidrange', `${uid}-${uid}`, 'lookup', 'main', 'priority', String(BYPASS_PRIORITY)]);
+    }
+    this.logger.info('transparent', `已排除 ${uids.length} 个用户 ID 的流量：${uids.join(', ')}`);
+  }
+
+  async clearBypassUids() {
+    if (process.getuid?.() !== 0) return;
+    let output = '';
+    try {
+      output = await runIp(['rule', 'show'], true);
+    } catch {
+      return;
+    }
+    for (const line of output.split('\n')) {
+      const match = line.match(/^\s*\d+:.*uidrange\s+(\d+)-(\d+)\s+lookup\s+main/);
+      if (!match || Number(match[1]) !== Number(match[2])) continue;
+      try {
+        await runIp(['rule', 'del', 'uidrange', `${match[1]}-${match[2]}`, 'lookup', 'main']);
+      } catch {
+        // Rule already removed.
+      }
+    }
   }
 }
 
