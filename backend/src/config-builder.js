@@ -113,10 +113,11 @@ function buildRuntimeConfig(profile, settings, { controllerPort, secret, control
     config.rules = [...customRules, ...(Array.isArray(config.rules) ? config.rules : [])];
   }
 
-  const proxyMode = settings.proxyMode || (settings.tunEnabled ? 'tun' : 'off');
+  const proxyMode = settings.proxyMode || 'off';
   if (isPlainObject(config.tun) || proxyMode === 'tun') {
+    const inherited = isPlainObject(config.tun) ? config.tun : {};
     config.tun = {
-      ...(isPlainObject(config.tun) ? config.tun : {}),
+      ...inherited,
       enable: proxyMode === 'tun',
       ...(proxyMode === 'tun' ? {
         stack: settings.tunStack,
