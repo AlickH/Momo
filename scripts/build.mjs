@@ -4,32 +4,20 @@ import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { BINARIES as BINARY_SOURCES, CITY_DB as CITY_SOURCE, GEO_FILES as GEO_SOURCES } from './fetch-core.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const BUILD_DIR = path.join(ROOT, 'build');
 const DIST_DIR = path.join(ROOT, 'dist');
 const VENDOR_DIR = path.join(ROOT, 'vendor');
-const CORE_BUILD = 'alpha-smart-1348c4d';
-const GEO_FILES = {
-  'geoip.metadb': '2eb4749bec1e1b9c269a7997ae63ee0f673cf4288349c9ee73a4e369d4d2915a',
-  'geosite.dat': 'ae35a23f40a8e0486f0ed1723780ba6805a9f917a51ff30441eb2c41f688244c',
-  'Model.bin': '23633022a815fb34e510befe1c176ba50af3ced48f08b172454f4cd6b8327788',
-  'ASN.mmdb': 'ba7c4964c71b51d28dc23eefd5e4376801bf90472d26f766648aae003af9388e',
-};
-const CITY_DB = {
-  file: 'IP2LOCATION-LITE-DB5.BIN',
-  sha256: '2468b71c29854796326074dbfedd46a782c6dac26524436dc039282ee7324482',
-};
-const CORE_FILES = {
-  x86: {
-    file: `mihomo-linux-amd64-compatible-${CORE_BUILD}`,
-    sha256: 'bf90fc608749991a00be389d62cc083485b02f659d558af10f81a9b42ed74765',
-  },
-  arm: {
-    file: `mihomo-linux-arm64-${CORE_BUILD}`,
-    sha256: 'e013cef25adfbc9774c66fefb3a8cbf29f558bcb989e840aa3ae4f58684cd122',
-  },
-};
+const GEO_FILES = Object.fromEntries(GEO_SOURCES.map((item) => [item.name, item.sha256]));
+const CITY_DB = { file: CITY_SOURCE.name, sha256: CITY_SOURCE.sha256 };
+const CORE_FILES = Object.fromEntries(
+  BINARY_SOURCES.filter((item) => item.name.startsWith('mihomo-linux-')).map((item) => [
+    item.name.includes('arm64') ? 'arm' : 'x86',
+    { file: item.name, sha256: item.sha256 },
+  ]),
+);
 
 function parseArgs(argv) {
   const options = { archs: ['x86', 'arm'], frontend: true, sign: false, fnpack: process.env.FNPACK_BIN || '' };

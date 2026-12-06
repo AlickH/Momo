@@ -7,12 +7,12 @@ import { gunzipSync } from 'node:zlib';
 import { execFileSync } from 'node:child_process';
 import os from 'node:os';
 
-const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const VENDOR = path.join(ROOT, 'vendor');
-const BUILD = 'alpha-smart-1348c4d';
+export const BUILD = 'alpha-smart-1348c4d';
 const RELEASE = 'Prerelease-Alpha';
 
-const BINARIES = [
+export const BINARIES = [
   {
     name: `mihomo-darwin-arm64-${BUILD}`,
     url: `https://github.com/vernesong/mihomo/releases/download/${RELEASE}/mihomo-darwin-arm64-${BUILD}.gz`,
@@ -33,22 +33,22 @@ const BINARIES = [
   },
 ];
 
-const CITY_DB = {
+export const CITY_DB = {
   name: 'IP2LOCATION-LITE-DB5.BIN',
   sha256: '2468b71c29854796326074dbfedd46a782c6dac26524436dc039282ee7324482',
   url: 'https://registry.npmjs.org/db5lite/-/db5lite-1.0.0.tgz',
 };
 
-const GEO_FILES = [
+export const GEO_FILES = [
   {
     name: 'geoip.metadb',
     url: 'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geoip.metadb',
-    sha256: '2eb4749bec1e1b9c269a7997ae63ee0f673cf4288349c9ee73a4e369d4d2915a',
+    sha256: '5ab7b7fdbffb008bb8306d1e675b51e407986e6682a7a88f3ae50d6a50f9c9af',
   },
   {
     name: 'geosite.dat',
     url: 'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/geosite.dat',
-    sha256: 'ae35a23f40a8e0486f0ed1723780ba6805a9f917a51ff30441eb2c41f688244c',
+    sha256: '96d7213b0ac12facf99e85375b02b2c719b20b931260957147fbc9f96d535e8e',
   },
   {
     name: 'Model.bin',
@@ -58,7 +58,7 @@ const GEO_FILES = [
   {
     name: 'ASN.mmdb',
     url: 'https://github.com/MetaCubeX/meta-rules-dat/releases/download/latest/GeoLite2-ASN.mmdb',
-    sha256: 'ba7c4964c71b51d28dc23eefd5e4376801bf90472d26f766648aae003af9388e',
+    sha256: 'e9322ef4050acd60bb430bda847d0cf7141140a1591c3ae00a5463ad34f5b29a',
   },
 ];
 
