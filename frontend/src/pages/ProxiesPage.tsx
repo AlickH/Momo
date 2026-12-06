@@ -50,6 +50,7 @@ function GroupCard({
   latency,
   pinned,
   icon,
+  sortMode,
   onTogglePin,
   onCycleIcon,
   t,
@@ -65,6 +66,7 @@ function GroupCard({
   collapseSignal: number;
   latency: number[];
   pinned: boolean;
+  sortMode: string;
   t: (key: string, vars?: Record<string, string | number>) => string;
   icon: string;
   onTogglePin: (name: string) => void;
@@ -78,6 +80,15 @@ function GroupCard({
     .map((name) => data.nodes[name])
     .filter((node): node is NonNullable<typeof node> => Boolean(node))
     .filter((node) => groupMatches || node.name.toLowerCase().includes(normalized));
+  if (sortMode === 'delay') {
+    const delayOf = (name: string) => {
+      const value = delays[name] ?? data.nodes[name]?.delay ?? -1;
+      return value > 0 ? value : Number.POSITIVE_INFINITY;
+    };
+    nodes.sort((a, b) => delayOf(a.name) - delayOf(b.name));
+  } else if (sortMode === 'name') {
+    nodes.sort((a, b) => a.name.localeCompare(b.name));
+  }
   const limited = !expanded && !normalized && nodes.length > 12 ? nodes.slice(0, 12) : nodes;
   const selectable = group.type === 'Selector' || group.type === 'Smart';
   const currentDelay = delays[group.now] ?? data.nodes[group.now]?.delay ?? null;
@@ -552,7 +563,8 @@ export function ProxiesPage() {
       icon={prefs.icons[group.name] ?? ''}
       onTogglePin={togglePin}
       onCycleIcon={cycleIcon}
-          t={t}
+      sortMode={sortMode}
+      t={t}
     />
   );
 
