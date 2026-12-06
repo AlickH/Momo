@@ -339,16 +339,9 @@ export function ProxiesPage() {
 
   const sortedGroups = useMemo(() => {
     const list = [...filteredGroups];
-    if (sortMode === 'name') list.sort((a, b) => a.name.localeCompare(b.name));
-    if (sortMode === 'nodes') list.sort((a, b) => b.all.length - a.all.length);
-    if (sortMode === 'delay') list.sort((a, b) => {
-      const left = delays[a.now] ?? nodes[a.now]?.delay ?? Number.POSITIVE_INFINITY;
-      const right = delays[b.now] ?? nodes[b.now]?.delay ?? Number.POSITIVE_INFINITY;
-      return left - right;
-    });
     list.sort((a, b) => Number(prefs.pinned.includes(b.name)) - Number(prefs.pinned.includes(a.name)));
     return list;
-  }, [filteredGroups, sortMode, delays, nodes, prefs.pinned]);
+  }, [filteredGroups, prefs.pinned]);
 
   useEffect(() => {
     const data = proxies.data;
@@ -610,7 +603,6 @@ export function ProxiesPage() {
           >
             <option value="default">{t('proxies.sortDefault')}</option>
             <option value="name">{t('proxies.sortName')}</option>
-            <option value="nodes">{t('proxies.sortNodes')}</option>
             <option value="delay">{t('proxies.sortDelay')}</option>
           </select>
           <Button

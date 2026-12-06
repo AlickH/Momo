@@ -59,7 +59,6 @@ const zh = {
     folders: '文件夹',
     sortDefault: '配置顺序',
     sortName: '按名称',
-    sortNodes: '按节点数',
     sortDelay: '按当前延迟',
     collapseAll: '全部折叠',
     testAll: '全部测速',

@@ -61,7 +61,6 @@ const en: Dict = {
     folders: 'Folders',
     sortDefault: 'Config order',
     sortName: 'By name',
-    sortNodes: 'By node count',
     sortDelay: 'By current delay',
     collapseAll: 'Collapse all',
     testAll: 'Test all',
