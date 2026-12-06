@@ -42,7 +42,7 @@ function lastLine(output) {
   return lines.length ? lines[lines.length - 1] : '未知错误';
 }
 
-const DELAY_CONCURRENCY = 6;
+const DELAY_CONCURRENCY = 32;
 
 class MomoService {
   constructor({ env, logger }) {
@@ -851,6 +851,8 @@ class MomoService {
       else results[name] = -1;
     }
 
+    const nodeTimeout = Math.min(3000, delayTimeout);
+
     const runPool = async (targets, measure) => {
       let cursor = 0;
       const workers = Array.from({ length: Math.min(DELAY_CONCURRENCY, targets.length) }, async () => {
@@ -864,20 +866,20 @@ class MomoService {
 
     const toDelay = (raw) => {
       const delay = Number(raw?.delay);
-      return Number.isFinite(delay) && delay > 0 && delay < delayTimeout ? delay : -1;
+      return Number.isFinite(delay) && delay > 0 && delay < nodeTimeout ? delay : -1;
     };
 
     await Promise.all([
       runPool(inlineNames, async (name) => {
         try {
-          return toDelay(await controller.proxyDelay(name, testUrl, delayTimeout));
+          return toDelay(await controller.proxyDelay(name, testUrl, nodeTimeout));
         } catch {
           return -1;
         }
       }),
       runPool(providerTargets, async (name) => {
         try {
-          return toDelay(await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, delayTimeout));
+          return toDelay(await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, nodeTimeout));
         } catch {
           return -1;
         }
