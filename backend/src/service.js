@@ -851,7 +851,6 @@ class MomoService {
       else results[name] = -1;
     }
 
-    const nodeTimeout = Math.min(3000, delayTimeout);
 
     const runPool = async (targets, measure) => {
       let cursor = 0;
@@ -866,20 +865,20 @@ class MomoService {
 
     const toDelay = (raw) => {
       const delay = Number(raw?.delay);
-      return Number.isFinite(delay) && delay > 0 && delay < nodeTimeout ? delay : -1;
+      return Number.isFinite(delay) && delay > 0 && delay < delayTimeout ? delay : -1;
     };
 
     await Promise.all([
       runPool(inlineNames, async (name) => {
         try {
-          return toDelay(await controller.proxyDelay(name, testUrl, nodeTimeout));
+          return toDelay(await controller.proxyDelay(name, testUrl, delayTimeout));
         } catch {
           return -1;
         }
       }),
       runPool(providerTargets, async (name) => {
         try {
-          return toDelay(await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, nodeTimeout));
+          return toDelay(await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, delayTimeout));
         } catch {
           return -1;
         }
