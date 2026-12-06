@@ -79,7 +79,7 @@ function GroupCard({
     .filter((node): node is NonNullable<typeof node> => Boolean(node))
     .filter((node) => groupMatches || node.name.toLowerCase().includes(normalized));
   const limited = !expanded && !normalized && nodes.length > 12 ? nodes.slice(0, 12) : nodes;
-  const selectable = group.type === 'Selector';
+  const selectable = group.type === 'Selector' || group.type === 'Smart';
   const currentDelay = delays[group.now] ?? data.nodes[group.now]?.delay ?? null;
   const isTesting = testing === group.name;
 

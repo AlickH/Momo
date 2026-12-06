@@ -770,7 +770,7 @@ class MomoService {
       }
     }
 
-    if (groups.length === 0 && raw.GLOBAL && Array.isArray(raw.GLOBAL.all)) {
+    if (raw.GLOBAL && Array.isArray(raw.GLOBAL.all)) {
       groups.push({
         name: 'GLOBAL',
         type: raw.GLOBAL.type || 'Selector',
@@ -793,30 +793,13 @@ class MomoService {
 
   async testGroupDelay({ group, url = DEFAULT_DELAY_URL, timeout = 5000 }) {
     if (!group || typeof group !== 'string') throw badRequest('缺少策略组');
-    let target;
-    try {
-      target = new URL(url);
-    } catch {
-      throw badRequest('测速地址无效');
-    }
-    if (!['http:', 'https:'].includes(target.protocol)) throw badRequest('测速地址必须是 HTTP 或 HTTPS');
-    const delayTimeout = Math.min(Math.max(Number(timeout) || 5000, 1000), 10000);
+    const testUrl = this.normalizeDelayUrl(url);
+    const delayTimeout = this.normalizeDelayTimeout(timeout);
     const controller = this.core.controllerOrThrow();
     const proxyData = await controller.proxies();
     const groupNode = proxyData.proxies?.[group];
     if (!groupNode || !Array.isArray(groupNode.all)) throw badRequest('策略组不存在');
-    let raw;
-    try {
-      raw = await controller.groupDelay(group, target.toString(), delayTimeout);
-    } catch (error) {
-      throw new AppError(`测速失败：${error.message}`, { status: 502, code: 'group_delay_failed' });
-    }
-    const results = {};
-    const groupLimit = Math.min(delayTimeout, 3000);
-    for (const name of groupNode.all) {
-      const value = Number(raw?.[name]);
-      results[name] = Number.isFinite(value) && value > 0 && value < groupLimit ? value : -1;
-    }
+    const results = await this.measureNodeDelays(groupNode.all, testUrl, delayTimeout);
     return { group, results };
   }
 
@@ -826,6 +809,13 @@ class MomoService {
     if (!names.every((name) => typeof name === 'string' && name.length > 0)) {
       throw badRequest('节点名称无效');
     }
+    const testUrl = this.normalizeDelayUrl(url);
+    const delayTimeout = this.normalizeDelayTimeout(timeout);
+    const results = await this.measureNodeDelays(names, testUrl, delayTimeout);
+    return { results };
+  }
+
+  normalizeDelayUrl(url) {
     let target;
     try {
       target = new URL(url);
@@ -833,64 +823,68 @@ class MomoService {
       throw badRequest('测速地址无效');
     }
     if (!['http:', 'https:'].includes(target.protocol)) throw badRequest('测速地址必须是 HTTP 或 HTTPS');
-    const delayTimeout = Math.min(Math.max(Number(timeout) || 5000, 1000), 10000);
+    return target.toString();
+  }
+
+  normalizeDelayTimeout(timeout) {
+    return Math.min(Math.max(Number(timeout) || 5000, 1000), 10000);
+  }
+
+  async measureNodeDelays(names, testUrl, delayTimeout) {
     const controller = this.core.controllerOrThrow();
     const [proxyData, providerData] = await Promise.all([
       controller.proxies(),
       controller.providers().catch(() => ({ providers: {} })),
     ]);
     const proxyKeys = new Set(Object.keys(proxyData.proxies || {}));
-    const providerNodes = new Set();
-    for (const provider of Object.values(providerData.providers || {})) {
-      if (!provider || provider.vehicleType === 'Compatible') continue;
-      for (const proxy of provider.proxies || []) providerNodes.add(proxy.name);
-    }
-    const results = {};
-    const testUrl = target.toString();
-    const inlineNames = [];
-    const providerTargets = [];
-    for (const name of names) {
-      if (proxyKeys.has(name)) inlineNames.push(name);
-      else if (providerNodes.has(name)) providerTargets.push(name);
-      else results[name] = -1;
-    }
-
-    let cursor = 0;
-    const workers = Array.from({ length: Math.min(DELAY_CONCURRENCY, inlineNames.length) }, async () => {
-      while (cursor < inlineNames.length) {
-        const name = inlineNames[cursor++];
-        try {
-          const result = await controller.proxyDelay(name, testUrl, delayTimeout);
-          const delay = Number(result?.delay);
-          results[name] = Number.isFinite(delay) && delay > 0 && delay < delayTimeout ? delay : -1;
-        } catch {
-          results[name] = -1;
-        }
-      }
-    });
-    await Promise.all(workers);
-
     const providerByNode = new Map();
     for (const [providerName, provider] of Object.entries(providerData.providers || {})) {
       if (!provider || provider.vehicleType === 'Compatible') continue;
       for (const proxy of provider.proxies || []) providerByNode.set(proxy.name, providerName);
     }
-    let providerCursor = 0;
-    const providerWorkers = Array.from({ length: Math.min(DELAY_CONCURRENCY, providerTargets.length) }, async () => {
-      while (providerCursor < providerTargets.length) {
-        const name = providerTargets[providerCursor++];
-        try {
-          const result = await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, delayTimeout);
-          const delay = Number(result?.delay);
-          results[name] = Number.isFinite(delay) && delay > 0 && delay < delayTimeout ? delay : -1;
-        } catch {
-          results[name] = -1;
-        }
-      }
-    });
-    await Promise.all(providerWorkers);
+    const results = {};
+    const inlineNames = [];
+    const providerTargets = [];
+    for (const name of names) {
+      if (providerByNode.has(name)) providerTargets.push(name);
+      else if (proxyKeys.has(name)) inlineNames.push(name);
+      else results[name] = -1;
+    }
 
-    return { results };
+    const runPool = async (targets, measure) => {
+      let cursor = 0;
+      const workers = Array.from({ length: Math.min(DELAY_CONCURRENCY, targets.length) }, async () => {
+        while (cursor < targets.length) {
+          const name = targets[cursor++];
+          results[name] = await measure(name);
+        }
+      });
+      await Promise.all(workers);
+    };
+
+    const toDelay = (raw) => {
+      const delay = Number(raw?.delay);
+      return Number.isFinite(delay) && delay > 0 && delay < delayTimeout ? delay : -1;
+    };
+
+    await Promise.all([
+      runPool(inlineNames, async (name) => {
+        try {
+          return toDelay(await controller.proxyDelay(name, testUrl, delayTimeout));
+        } catch {
+          return -1;
+        }
+      }),
+      runPool(providerTargets, async (name) => {
+        try {
+          return toDelay(await controller.providerProxyDelay(providerByNode.get(name), name, testUrl, delayTimeout));
+        } catch {
+          return -1;
+        }
+      }),
+    ]);
+
+    return results;
   }
 
   async getProviders() {
