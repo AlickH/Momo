@@ -770,7 +770,7 @@ class MomoService {
       }
     }
 
-    if (raw.GLOBAL && Array.isArray(raw.GLOBAL.all)) {
+    if (this.settings.get().mode === 'global' && raw.GLOBAL && Array.isArray(raw.GLOBAL.all)) {
       groups.push({
         name: 'GLOBAL',
         type: raw.GLOBAL.type || 'Selector',
